@@ -199,12 +199,18 @@ module ProgrammingAI
       lines.each_with_index do |line, index|
         if line == "# 質問分類"
           value = lines[(index + 1)..]&.find { |candidate| !candidate.empty? && !candidate.start_with?("#") }
-          values << value if value
+          values << normalize_classification(value) if value && !value.start_with?("分類:")
         elsif line.start_with?("分類:")
-          values << line.sub("分類:", "").strip
+          values << normalize_classification(line.sub("分類:", "").strip)
         end
       end
       values
+    end
+
+    # 旧形式の「分類名。説明」だけを読み替え、説明本文や曖昧な分類は変更しない。
+    def normalize_classification(value)
+      legacy = value.match(/\A(feature|unit|assess|error)。.*\z/)
+      legacy ? legacy[1] : value
     end
 
     def status_entries

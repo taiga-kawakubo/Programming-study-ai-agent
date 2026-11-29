@@ -7,35 +7,37 @@
 | AGENTS.md | AgentとサブAgentの責務を説明する | main Agentまたは保守者 | 原則いいえ |
 | PROJECT_STRUCTURE.md | ディレクトリと主要ファイルの役割を説明する | main Agentまたは保守者 | 原則いいえ |
 | SMOKE_TEST.md | 最小フローと統合確認の手順を記録する | main Agentまたは保守者 | 原則いいえ |
-| .codex/hooks.json | CodexのUserPromptSubmit hookに日次処理scriptとinbox/outbox確認scriptを登録する | main Agentまたは保守者 | 原則いいえ |
+| .codex/hooks.json | UserPromptSubmit hookに日次・週次の判定とinbox/outbox確認scriptを登録する | main Agentまたは保守者 | 原則いいえ |
 | .codex/internal/scripts/ | hookから実行する機械的な補助scriptを置く | main Agentまたは保守者 | 原則いいえ |
 | .codex/internal/validation/ | 設定値と保存済み分類ラベルの整合性を確認する最小チェッカーを置く | main Agentまたは保守者 | 原則いいえ |
 | learning-cases/ | 日付ごとの一次学習記録を置く | main Agent | 原則いいえ |
 | learning-cases/inbox/ | in_progressのLearning Caseへの分野別リンク集を置く | hook script | 原則いいえ |
 | learning-cases/outbox/ | completedのLearning Caseへの分野別リンク集を置く | hook script | 原則いいえ |
 | learning-logs/ | 確定学習ログを直下に置く | main Agent | 修正が必要な場合のみ |
-| notebook/ | 日次傾向、mentor-briefings、learner-profile.md、Memory.mdを置く | main Agent | learner-profile.mdとMemory.mdは必要時に編集可 |
+| notebook/ | 日次傾向とmentor-briefingsを置く | main Agent | 訂正はchatで伝える |
 | .codex/config.toml | 実際の設定値 | main Agentまたは学習者 | はい |
 | .codex/config.defaults.toml | 設定チェック定義 | main Agentまたは保守者 | 原則いいえ |
 | .codex/skills/ | Skill本文 | main Agentまたは保守者 | 原則いいえ |
-| .codex/agents/mentor/ | mentor Agentの責務定義と専用MEMORYを置く | main Agent | 原則いいえ |
+| .codex/agents/mentor/ | mentorの定義・観察・週次履歴・手動設定・専門Skillを置く | main Agentまたは保守者 | soul.mdの現在値は編集可 |
 
-## 日次処理の役割
+## 日次・週次処理の役割
 
-日次処理は、状態ファイルではなく成果物ファイルの存在で処理済みかどうかを判断する。
+日次・週次処理は、成果物内の完了・表示・通知の記録で処理済みかどうかを判断する。専用の状態ディレクトリは作らない。
 
 主に次の内容を扱う。
 
 | 場所 | 役割 |
 | --- | --- |
-| `.codex/hooks.json` | ユーザー入力時に日次処理scriptとinbox/outbox確認scriptを呼び出す |
-| `.codex/internal/scripts/daily_rollup_on_prompt.rb` | 前日のLearning Caseから日次学習傾向を作り、当日のmentor-briefingsがなければ作る |
+| `.codex/hooks.json` | 入力時に日次・週次の判定とinbox/outbox確認を呼び出す |
+| `.codex/internal/scripts/soul_on_prompt.rb` | 入力ごとにsoul.md全文をmain Agentへ渡す。設定・学習記録は変更しない |
+| `.codex/internal/scripts/daily_rollup_on_prompt.rb` | 前日要約の未作成、当日メモの未作成・未表示をmain Agentへ伝える |
+| `.codex/internal/scripts/weekly_review_on_prompt.rb` | 終了済みの月〜日のうち、未分析・未通知の週をmain Agentへ伝える |
 | `.codex/internal/scripts/inbox_status_on_prompt.rb` | Learning Case本体からinbox/outboxリンク集を再生成し、未完了テーマがあれば一言だけ通知する |
 | `notebook/daily-learning-profiles/YYYY-MM-DD.md` | 前日のLearning Caseから作成した日次学習傾向 |
 | `notebook/mentor-briefings/YYYY-MM-DD.md` | その日の学習開始時にmentorが読む学習前メモ |
 
-学習者に見せる記録は `learning-cases/`、確定学習ログは `learning-logs/`、学習傾向や苦手は `notebook/` に保存する。
-日次処理の二重作成防止は、daily-learning-profilesとmentor-briefingsの各成果物ファイルが存在するかどうかで判断する。
+分析本文は日本語Skillが作り、main Agentが保存する。日次・週次hookはファイルを書かない。
+学習ケースは `learning-cases/`、確定ログは `learning-logs/`、日次傾向と学習前メモは `notebook/`、観察と週次履歴は `.codex/agents/mentor/` に保存する。
 
 ## inbox/outbox索引の役割
 
@@ -59,9 +61,12 @@ inbox/outboxは、Learning Case本体ではなく、自動生成されるリン�
 | --- | --- |
 | `.codex/agents/mentor/AGENT.md` | mentor Agentの責務、入力、出力、保存権限を説明する |
 | `.codex/agents/mentor/MEMORY.md` | learning-casesとlearning-logsから抽出した苦手分析ログを保存する |
+| `.codex/agents/mentor/learner-profile.md` | 月〜日の週次分析を期間付きで追記する |
+| `.codex/agents/mentor/soul.md` | 手動の説明スタイル。通常回答とmentorが共通で読む |
+| `.codex/agents/mentor/skills/daily-briefing/SKILL.md` | 根拠付きの日次傾向、正答のある復習1問を作る |
+| `.codex/agents/mentor/skills/weekly-review/SKILL.md` | 元記録の重複を除き、週次履歴と学習方法を提案する |
 
-mentor専用MEMORYは、`notebook/Memory.md` とは役割が違う。
-`.codex/agents/mentor/MEMORY.md` は苦手分析専用、`notebook/Memory.md` は質問傾向や学習者との関わり方を保存する場所として扱う。
+入口の `.codex/skills/mentor/SKILL.md` が担当Skillを明示して読み込む。
 
 ## 配布用テンプレートの初期状態
 
@@ -73,11 +78,13 @@ mentor専用MEMORYは、`notebook/Memory.md` とは役割が違う。
 - `learning-logs/*.md`
 - `notebook/daily-learning-profiles/*.md`
 - `notebook/mentor-briefings/*.md`
-- `notebook/learner-profile.md` 内の具体的な苦手傾向
-- `notebook/Memory.md` 内の具体的な質問傾向
+- `.codex/agents/mentor/learner-profile.md` 内の個人の週次履歴
+- `.codex/agents/mentor/soul.md` 内の個人の設定値（配布時は普通へ戻す）
 - `.codex/agents/mentor/MEMORY.md` 内の具体的な苦手分析ログ
 
 配布用テンプレートを更新するときは、学習者個人のログを同期しない。
+配布時の週次履歴は空にし、weekly_review_startはunsetとする。main Agentが最初の学習時に、その週の月曜を開始週として設定する。
+Git履歴は含めない。hookは現在のフォルダから親をたどってProject内のscriptを探すため、Git初期化なしで動作する。
 hook、script、分類ガード、Skill、設計書、内部検証ハーネスなど、Agentの仕組みに関する変更だけを反映する。
 
 ## 要件定義と保守ガイド

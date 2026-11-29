@@ -1,6 +1,6 @@
 ---
 name: classifier
-description: Classify learner programming questions into feature, unit, assess, or error before answer generation.
+description: プログラミング学習質問をfeature・unit・assess・errorに分類し、分類理由と回答前に必要な確認を返す。
 ---
 
 # 目的
@@ -14,6 +14,7 @@ description: Classify learner programming questions into feature, unit, assess, 
 - 学習者の質問本文
 - 貼り付けられたコード、エラーメッセージ、説明、設計、テスト内容
 - 学習者が明示した参照範囲
+- 直前の理解確認・日次復習の問題と対象概念、出題日・出題ID、今回の入力がその返答かを判断できる会話文脈
 - 直前の会話でログ化確認や保存許可などの回答待ちがある場合は、その確認内容
 
 # 出力
@@ -31,6 +32,10 @@ assumption:
 
 # 処理手順
 
+日次復習への返答も、出題IDと結びつけて `assess` とする。元の問題の答え・解説だけを求める入力もassessの継続として扱うが、正誤は実際の解答がある場合だけ判定する。復習と通常の理解確認など複数の問題があり返答先を特定できないときは、推測せず確認を返す。
+
+直前の理解確認への返答なら、短い単語やコードだけでも元の問題と結びつけて `assess` にする。新しい質問・エラー報告が中心なら下の基準で分類し、元の問題が未回答であることは別に引き継ぐ。管理・保存だけの入力を理解確認への回答として採点しない。
+
 1. エラーメッセージ、失敗、動かない、例外、テスト失敗が中心なら `error` を優先する。
 2. 正しいか、問題ないか、十分か、実務で使えるか、評価してほしい場合は `assess` にする。
 3. 関数、メソッド、API、コード一文、式、構文の意味が中心なら `unit` にする。
@@ -47,50 +52,6 @@ assumption:
 - confidenceを学習者向け本文に通常表示しない。
 - classificationに `summary`、`test`、その他の4分類外の値を返さない。
 
-# メインAgentへ返す管理情報
+# 保守時の確認
 
-- classification
-- reason
-- confidence
-- missing_info
-- need_user_confirmation
-- assumption
-
-# ダミー検証
-
-```md
-1. 「ログイン機能でRoute、Controller、Bladeがどうつながっているか分かりません」
-期待分類: feature
-
-2. 「$user->books()->create($data) の意味が分かりません」
-期待分類: unit
-
-3. 「このバリデーションの書き方で問題ありませんか」
-期待分類: assess
-
-4. 「Call to undefined method App\Models\User::books() が出ます」
-期待分類: error
-
-5. 「fetchが分かりません」
-期待分類: unit
-assumption: fetch APIの基本理解として回答し、必要ならfeatureとして掘り下げる。
-
-6. 「fetchでControllerに送った後、DB保存までの流れが分かりません」
-期待分類: feature
-
-7. 「このコードでエラーが出ます。私の理解も合っているか見てください」
-期待分類: error
-
-8. 「このテスト内容で十分ですか」
-期待分類: assess
-```
-
-# 合格条件
-
-8件すべてで、期待分類、分類理由、不足情報、確認要否が要件通りに出る。
-classificationは必ず `feature`、`unit`、`assess`、`error` のいずれかであり、`summary` や `test` は出ない。
-
-# 不合格時の修正方針
-
-期待値と実出力がずれた場合は、分類優先順位、missing_info、need_user_confirmation、assumptionのいずれかを修正し、同じダミー入力で再検証する。
-合格するまで次のSkillへ進まない。
+検証ケースはProject直下の `SMOKE_TEST.md` の「001 質問分類と回答」と「012 別事例での理解確認」を使う。通常の学習回答では、この保守用のダミーテストを実行しない。

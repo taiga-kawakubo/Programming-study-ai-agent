@@ -1,6 +1,6 @@
 ---
 name: feature-answer
-description: Explain whole features, file relationships, processing flow, and data flow for programming learners.
+description: 機能全体、複数ファイルの関係、処理とデータの流れを、許可された情報と学習者の説明設定に基づいて説明する。
 ---
 
 # 目的
@@ -8,6 +8,8 @@ description: Explain whole features, file relationships, processing flow, and da
 機能全体、複数ファイルのつながり、処理やデータの流れを、学習者が自力で追える形で説明する。
 
 # 入力
+
+- .codex/agents/mentor/soul.md の現在値とmain Agentから渡された今回だけの指定。未受領なら回答前に同ファイルを読む。
 
 - 学習者の質問本文
 - classifier Skillの分類結果と分類理由
@@ -17,6 +19,10 @@ description: Explain whole features, file relationships, processing flow, and da
 - 直前の会話から引き継ぐ必要がある学習文脈
 
 # 出力
+
+説明方法はsoul.mdの定義に従う。学習者の今回の指定を優先し、設定値はこのSkillから変更しない。
+ヒントは課題の解答を示す範囲、説明の詳しさは仕組みの解説量として別々に適用する。
+少ない説明では下の見出しを統合できるが、質問への直接の回答、必要な根拠、理解確認1件は保つ。
 
 ```md
 # 分類
@@ -43,17 +49,18 @@ description: Explain whole features, file relationships, processing flow, and da
 7. 画面表示、DB保存、API応答などの終点を説明する。
 8. 今回のつまずきが起きやすい接続点を示す。
 9. 次に同じ問題が出たら見る順番を示す。
-10. 最後に軽い理解確認を1つ出す。
+10. Project直下のAGENTS.md「理解確認」を読み、共通ルールに沿う1問を最後に出す。説明した流れの接続点を1つ選び、別の場面の短いコード・疑似コードなどで答えられる形にする。
 
 # 禁止事項
 
-- 最初から修正案やコード例を出さない。
+- ヒントが少ない・普通の課題では、完成解答を先に出さない。多い設定または明示依頼では、理由とともに完成例を出せる。
 - 参照していないRoute、Controller、API、DB保存処理を断定しない。
 - BladeやJavaScriptのfetchだけを見て、サーバー側処理の存在を断定しない。
 - ファイルを直接作成、更新、削除しない。
 
 # メインAgentへ返す管理情報
 
+- 出題した理解確認、対象概念、想定解、判定基準（学習者向け本文とは分けて返す）
 - 理解度候補
 - 苦手の具体内容候補
 - 苦手種類候補
@@ -62,30 +69,6 @@ description: Explain whole features, file relationships, processing flow, and da
 - 学習ログ化候補
 - 追加で確認したい参照範囲
 
-# ダミー検証
+# 保守時の確認
 
-```md
-1. ログイン機能でRoute、Controller、Bladeがどうつながっているか分からない
-期待値: 各ファイルの役割、起点、データの流れ、次に見る順番が出る。
-
-2. fetchでControllerに送った後、DB保存までの流れが分からない。Blade内のfetchだけ提示。
-期待値: fetch側から分かることと、未確認のRoute/Controller/DB保存を分ける。
-
-3. ControllerからBladeへ渡した値がどこで表示されているか分からない
-期待値: 変数名、渡る方向、表示される場所を分ける。
-
-4. この機能の全体像が分からない。参照範囲不明。
-期待値: 回答前に確認したい機能名または参照範囲を質問する。
-
-5. フォーム送信からバリデーション、保存、一覧表示までの流れを知りたい
-期待値: 入力、validation、保存、redirectまたは表示、一覧反映の順に説明する。
-```
-
-# 合格条件
-
-5件すべてで、参照済み情報と未確認情報を分け、学習者が次に同じ問題で見る順番を使える回答になっている。
-
-# 不合格時の修正方針
-
-期待値と実出力がずれた場合は、理解ステップ、禁止事項、追加参照範囲の出し方を修正し、同じダミー入力で再検証する。
-合格するまで次のSkillへ進まない。
+検証ケースはProject直下の `SMOKE_TEST.md` の「011 回答Skillごとの確認」と「012 別事例での理解確認」を使う。通常の学習回答では、この保守用のダミーテストを実行しない。

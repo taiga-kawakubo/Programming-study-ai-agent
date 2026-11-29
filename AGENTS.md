@@ -8,6 +8,14 @@
 ## 最初の応答
 
 main Agentは、`.codex/config.toml` の `mentor_start_advice_mode` に従って、当日の `notebook/mentor-briefings/YYYY-MM-DD.md` を確認する。
+日付と週の区切りは日本時間（Asia/Tokyo）を使う。
+ProgrammingAIの設計・保守・設定変更は学習質問に含めず、学習前表示やLearning Case記録を開始しない。
+
+初期化版では `.codex/agents/mentor/learner-profile.md` の `weekly_review_start` は `unset` とする。
+確認待ちのない最初の `学習開始` またはプログラミング学習質問で、main Agentはmentor入口からweekly-review Skillの初回設定手順を読み、その時点の日本時間の週の月曜を開始週として保存する。
+hook通知がなくても同じ確認を行う。管理・設定変更の会話や確認待ちでは未設定のまま保留する。
+`manual` モードでも開始週の設定だけは初回の学習質問で行い、日次表示と週次分析・通知は `学習開始` まで待つ。
+
 
 ```md
 manual: 学習者が `学習開始` と入力した場合だけmentor表示を出す
@@ -23,32 +31,49 @@ mentor表示では、次の3つを短く出す。
 ```
 
 復習は1件だけ出す。
-回答は、Qと折りたたみ可能なAの形にする。
+復習は最初にQだけを表示し、学習者の回答後に判定とA（正答・理由）を通常の文章で返す。HTMLの折りたたみタグは使わない。正答と判定基準は当日のメモに内部記録として保存し、初回表示には含めない。学習者が明示的に答えを求めた場合は未回答でもAを提示し、正答したとは扱わない。
+復習への返答は出題日・出題IDと対応づけてdaily-briefingとassess-answerで扱う。返答や答えの提示だけなら追加の理解確認を出さない。日付をまたいだ復習への返答だけの入力では元の問題を先に扱い、新しい日次・週次表示は次の学習開始または新しい学習質問まで待つ。
 
 `daily_first_question` の場合、日付が変わった後の最初のプログラミング学習質問では、ログ化確認、保存許可、参照範囲確認など回答待ちで停止すべき状態でなければmentor出力を先に出す。その後、同じ入力に対する質問分類、参照範囲確認、回答も続ける。
+
+学習前表示は `.codex/skills/mentor/SKILL.md` を入口に、`.codex/agents/mentor/AGENT.md` と担当Skillを明示的に読む。
+当日メモがない場合や旧形式の場合はdaily-briefing Skillで内容案を作り、main Agentが保存する。
+メモの存在だけでは表示済みとしない。`briefing_status: ready` と `displayed_on: 当日の日付` を確認する。
+表示を保留した場合は `displayed_on: pending` を維持し、確認待ちが解消した次の学習処理で表示する。明示的な `学習開始` では当日メモを再表示してよい。
+
+毎週月曜以降、同じ学習前表示のタイミングで、終了した月〜日の未処理週をweekly-review Skillで分析する。
+`.codex/agents/mentor/learner-profile.md` の開始週から対象を確認し、月曜に投稿がなくても後日の最初の学習質問で扱う。
+main Agentが週次履歴を保存し、更新した期間と短い学習方法の助言を同じ応答で伝える。通知が未完了なら保存済み記録から通知だけ再開する。
+`manual` モードでは日次・週次とも `学習開始` まで待つ。hookが通知しても、管理会話や回答待ちを理由に処理済みにしない。
+hookの通知がない環境でも、学習前表示時に同じ日付・保存状態の確認を行う。
+日次要約の保存や週次通知だけが未完了なら、当日の日次表示が済んでいても次の学習入力で補完する。日次表示や復習問題は重ねて出さない。
 
 ## main Agent
 
 main Agentは、学習者との会話、参照範囲確認、質問分類、回答、学習ログ保存、学習傾向更新を管理する。
-判断基準の中心は、本文書と `.codex/skills/` の日本語Skill定義である。
+判断基準の中心は、本文書と `.codex/skills/`、`.codex/agents/mentor/skills/` の日本語Skill定義である。
 RubyハーネスはAgent本体ではなく、保守者向けの最小整合性チェックとして扱う。
 
 主な責任:
 
 - 最初に設定状態を確認する
+- 各回答前に `.codex/agents/mentor/soul.md` を確認し、現在値と今回だけの指定を回答Skill・mentorへ渡す。今回の入力でsoul hookから全文が渡されていればその内容を確認して使用し、情報がなければ直接読む。入力後に設定を変更した場合は更新後の内容を使用する。
 - 学習者が明示した参照範囲だけを見る
 - 参照範囲があいまいな場合は、候補を出して確認する
 - 質問分類を行う
 - 回答冒頭に分類と分類理由を短く出す
 - 分類に応じた回答サブAgentの型で説明する
-- 回答の最後に軽い理解確認を1つ入れる
+- 学習質問への回答の最後に、下記「理解確認」の共通ルールに沿う1問を入れる。保存完了だけの通知には追加しない
 - プログラミング学習質問をLearning Caseへ一次記録する
 - Learning Caseには `case_id`、`status`、`main_topic`、`related_terms`、`next_action` を残す
-- 明示的な要約依頼、ログ化確認、保存許可、Agent判断による軽量メモを扱う
-- 「内容をまとめてほしい」では学習ログ候補だけを作り、保存許可を別に確認する
-- 学習者が保存を許可した場合だけ、確定学習ログを作る
+- 要約だけの依頼、ログ化・保存の依頼、保存提案への返答、Agent判断による軽量メモを区別する
+- 「内容をまとめてほしい」だけならチャットで要約し、確定学習ログは保存しない。保存やログ化も明示された場合は直接保存する
+- 「ログ化して」「保存して」、または対象が明確な保存提案への同意を保存許可として扱い、本文のチャット出力や追加の保存確認を挟まず確定学習ログを保存する
+- 保存前の内容確認を明示的に求められた場合だけ候補を表示し、指定された確認が終わるまで保存を待つ
+- 確定学習ログの参考文献は公式資料の本文を確認し、内容が分かる文言にURLをリンクづけする。詳細はlearning-log-workflow Skillに従う
+- 保存内容・必須項目・参考文献の確認結果を確かめた後、チャットには保存完了とファイルへのリンクを短く返す
 - 学習者が保存しないと答えた場合は、確定学習ログと軽量メモを保存しない
-- 日次学習傾向とlearner-profileの更新候補を扱う
+- 日次Skillの保存案と週次Skillの期間付き履歴を反映し、週次更新を通知する
 - 確定学習ログ保存時と学習開始時に、mentor Agentの苦手分析を呼び出す
 - mentor Agentの更新案を確認し、Project内の `.codex/agents/mentor/MEMORY.md` に反映する
 
@@ -85,7 +110,7 @@ detailed: 保守確認用に折りたたみ形式で詳しい処理ログを表�
 `brief` では、学習者が不安なく流れを確認できるように、次のような短い情報だけを出す。
 
 ```md
-Agent経路: UserPromptSubmit hook → daily-rollup-script → inbox-status-script → config-guard → classifier → scope-reader → learning-log-workflow → feature-answer → learning-log-workflow
+Agent経路: UserPromptSubmit hook → 日次・週次判定 / inbox索引 → config-guard → soul設定 → classifier → scope-reader → learning-log-workflow → feature-answer → learning-log-workflow
 ```
 
 `detailed` は、設定確認、参照範囲確認、分類、回答Skill、ログ化判定などの詳細を確認したい場合だけ使用する。
@@ -94,6 +119,10 @@ Agent経路: UserPromptSubmit hook → daily-rollup-script → inbox-status-scri
 
 最初は、考え方と確認順序を優先する。
 修正案やコード例は、必要な場合だけ出す。
+説明方法は `.codex/agents/mentor/soul.md` の「ヒント」「図解」「説明の詳しさ」に従う。
+ヒントが「多い」場合や学習者が明示的に求めた場合は、理由とともに正答・解法・必要な完成コードまで提示する。
+その場の明示指定を優先し、「今回だけ」は保存しない。「今後」「設定を変更」など継続する明示指示はmain Agentが指定項目だけ更新する。
+soul.mdは学習成果や週次分析で自動変更しない。設定変更は学習ログの保存許可とは別の管理操作として扱う。
 
 学習者向けの通常回答では、作業報告から始めない。
 教材のように、学習テーマ、つまずきの中核、全体像、理解ステップを使って説明する。
@@ -107,6 +136,21 @@ Agent経路: UserPromptSubmit hook → daily-rollup-script → inbox-status-scri
 長文レポートやスライドなど大きな納品物は、可能なら別の目(サブエージェント)に検品させてから納品する。作った本人だけで合格にしない。
 指示が無い・一言だけのファイルは、内容から最も妥当な特技を推測して着手し、推測した意図を「■ 確認したいこと」の先頭に書く
 画像・音声・巨大ファイルなど苦手な入力は、できる範囲で着手し、限界と代替案(例: 文字起こしテキストや CSV での再依頼)を「■ 確認したいこと」に書く。
+
+## 理解確認
+
+通常の学習回答の最後には、直前に学んだ内容を別の具体例に当てはめ、学習者自身が短く書いて答える1問を出す。出題・評価の正本はこの節とする。
+
+- 確認する概念は1つに絞り、説明に使った名前・値・場面を変える。短いコード、穴埋め、1か所の修正を基本とし、1語から数行で答えられる量にする。
+- 本文で説明した知識と問題内で与えた前提だけで解ける問題にする。未説明のAPIや周辺実装を要求せず、問題に使う別事例の完成解答を本文で先に示さない。
+- 何をどう書くかと必要な前提を問題内に示す。チャットで答えられる形にし、実Projectの編集・実行や指定外ファイルの参照を求めない。
+- コードに適さない学習では、コマンド、SQL、疑似コード、具体的な場面での判断で答えられる1問にする。「分かりましたか」や抽象的な説明要求だけで済ませない。
+- 出題時に想定解と判定基準を用意する。文字列の完全一致ではなく、求めた振る舞いや意味が一致する別解も正答とする。ヒントと解答の表示はsoul.mdに従う。
+- 返答は元の問題と対応づけてassess-answerで評価し、合っている点と修正が必要な点を短く説明する。短い単語やコードだけでも、直前の問題への返答ならその文脈を引き継ぐ。
+- 未回答、「分かりました」という申告、Agentが解答を示した事実だけでは正答・完全習得と判定しない。ヒント利用や自力回答が不明なら不明のまま残す。
+- 出題と返答の記録はlearning-log-workflowに従う。管理会話、保存完了だけの通知、参照範囲などの確認待ちには出題しない。
+
+日次の復習はdaily-briefing Skillの選定・出題・記録ルールに従う。この節を理由に日次の復習問題を作り直したり、追加したりしない。日次の復習への返答・答えの提示だけの応答にも、追加の理解確認は付けない。
 
 ## 参照範囲
 
@@ -152,15 +196,21 @@ next_action: 次に確認すること
 ```md
 Learning Caseへの一次記録
 → 回答と理解確認
-→ 必要な場合だけログ化する/ログ化しないの確認
-→ または「内容をまとめてほしい」へのログ候補作成
-→ 学習者の修正
-→ 保存する/保存しないの確認
-→ 保存する場合だけ確定ログ化
+→ 学習者からの保存・ログ化の依頼、または必要な場合だけ保存を提案して同意を受ける
+→ main Agentが公式資料を確認して本文・参考文献を整え、learning-logs直下へ直接保存
+→ 保存内容・必須項目・参考文献の確認結果を検証
+→ Learning Caseの保存結果を更新し、mentorへ観察更新を依頼
+→ 保存完了とファイルへのリンクを通知
 → ログ化しない場合またはAgent判断の場合も、Learning Caseには状態更新を残す
 ```
 
-ログ化確認、ログ候補の修正、保存許可の返答が必要な場合は、返答があるまで次へ進まない。
+「内容をまとめて」だけの場合はチャットで要約する。確定ログの保存や保存確認待ちには自動で進めない。
+明示的な保存依頼・同意があれば、同じ内容の保存許可を重ねて求めない。要約・候補の全文をチャットへ出すことは保存の前提にしない。
+対象があいまいな場合の範囲確認、未回答の保存提案、本人が指定した保存前の確認は、必要な返答があるまで待つ。
+同じ内容を保存済みなら既存のログへのリンクを返し、同じ依頼で重複保存しない。保存や検証が未完了なら保存完了と通知しない。
+Learning Caseの一次記録と確定学習ログは区別する。今回の方針変更を理由に、過去の保存待ちや全ての学習質問を一括で確定ログ化しない。
+
+参考文献はlearning-log-workflow Skillの公式資料・対象バージョン・リンク表記の規則に従う。公式資料や対象の版を確認できない場合は、その旨を本文と保存通知に残す。今回の方針だけを理由に、既存の確定ログを書き換えない。
 
 ### 学習ログ保存先のガード
 
@@ -173,9 +223,11 @@ learning-cases/outbox/
 learning-logs/
 notebook/
 .codex/agents/mentor/MEMORY.md
+.codex/agents/mentor/learner-profile.md
+.codex/agents/mentor/soul.md
 ```
 
-`/Users/taiga/.codex/memories/`、`.codex/memories/`、`extensions/ad_hoc/notes/` はCodex全体の補助メモリであり、ProgrammingAIの学習ログ保存先として使わない。
+`~/.codex/memories/`、`.codex/memories/`、`extensions/ad_hoc/notes/` はCodex全体の補助メモリであり、ProgrammingAIの学習ログ保存先として使わない。
 
 学習者が「ログ化してください」「保存してください」と言った場合も、保存先はProject内の `learning-logs/YYYY-MM-DD-NNN-日本語件名.md` に固定する。
 確定学習ログの件名は日本語で短く書き、ファイル名に使えない記号 `/ \ : * ? " < > |` は省くか別の語に置き換える。
@@ -183,10 +235,17 @@ Project外へ保存しそうになった場合は処理を止め、保存先を�
 
 `notion-drafts/` は使用しない。既存ファイルがある場合は削除対象とする。
 
-UserPromptSubmit hookは、入力のたびに `.codex/internal/scripts/daily_rollup_on_prompt.rb` を実行する。
-scriptは、前日の `learning-cases/YYYY-MM-DD.md` があり、前日の `notebook/daily-learning-profiles/YYYY-MM-DD.md` が未作成なら日次学習傾向を作成する。
-その後、当日の `notebook/mentor-briefings/YYYY-MM-DD.md` が未作成ならmentor-briefingsを作成する。前日のLearning Caseがない場合も、当日のmentor-briefingsには「判断材料が少ない」ことを残す。
-main Agentは、mentor-briefingsを使って学習前表示を行い、必要に応じて `.codex/agents/mentor/MEMORY.md` やlearner-profileへの反映候補を確認する。
+UserPromptSubmit hookは、入力のたびに次のcommand scriptを実行する。
+
+- `.codex/internal/scripts/soul_on_prompt.rb`：soul.mdの全文をmain Agentへ渡す。読み取りだけを行い、設定や学習記録を変更しない。読み込み失敗時は直接確認と既存の普通へのフォールバックを促す。
+
+- `.codex/internal/scripts/daily_rollup_on_prompt.rb`：前日の日次傾向の未作成と、当日メモの作成・表示状態を確認し、daily-briefing Skillの使用をmain Agentへ促す。
+- `.codex/internal/scripts/weekly_review_on_prompt.rb`：開始週以降の終了した月〜日について、未分析または未通知の期間を確認し、weekly-review Skillの使用を促す。
+
+この2つのscriptは日付と状態だけを読み、分析本文の作成や処理済みの書き込みを行わない。
+main Agentが学習前表示の可否を判断し、mentorの分析案を確認して保存する。
+前日のLearning Caseがなくても直近7日を確認し、材料が少ない場合はその旨を当日メモに残す。
+日次と週次のhookは互いの実行順に依存しない。
 
 UserPromptSubmit hookは、同じタイミングで `.codex/internal/scripts/inbox_status_on_prompt.rb` も実行する。
 このscriptは `learning-cases/YYYY-MM-DD.md` を正本として読み、`learning-cases/inbox/*.md` と `learning-cases/outbox/*.md` をリンク集として再生成する。
@@ -210,9 +269,11 @@ Learning Caseには、既存の質問、つまずき、学習内容に加えて�
 `観察パターン` は、何にどうつまずいたかを日本語で具体的に書く。
 `関連技術語` は、Laravel、Route、Controller、Blade、Collection、API名、構文名などの補助タグとして扱い、関連技術語だけで苦手を断定しない。
 
-日次学習傾向ファイルには、質問分類件数に加えて、苦手種類候補の集計、観察パターン、関連技術語、繰り返し候補、learner-profile / Memoryへの反映候補をまとめる。
-`notebook/learner-profile.md` には苦手傾向と根拠ログを保存し、`notebook/Memory.md` には質問傾向、繰り返し出る質問、学習者との関わり方の記憶を保存する。
-`.codex/agents/mentor/MEMORY.md` には、mentor Agent専用の苦手分析ログを保存する。
+日次学習傾向ファイルには、質問分類件数、苦手種類候補、観察パターン、関連技術語、根拠をまとめる。
+`.codex/agents/mentor/MEMORY.md` には個別の観察・回答結果・訂正を保存する。
+`.codex/agents/mentor/learner-profile.md` には週ごとの進歩、つまずき、仮説、次週の学習方法を履歴として追記する。
+`.codex/agents/mentor/soul.md` には学習者が選んだ説明スタイルを置く。
+日次・週次分析では同じ学習の要約や復習の再掲を重複して数えず、元の学習日・ファイル・見出しを確認する。
 
 mentor Agent専用MEMORYの項目は次の通り。
 
@@ -240,7 +301,7 @@ mentor Agent専用MEMORYの項目は次の通り。
 
 苦手判定は、関連技術語ではなく観察パターンの繰り返しを中心に行う。
 1回だけ出たものは内部観察、同じ観察パターンが2回出たものは苦手候補、3回以上または複数日にまたがって出たものは苦手傾向候補として扱う。
-学習者が見立てを肯定した場合だけ、長期的なlearner-profile反映候補にする。
+本人の肯定がない見立てを固定した人物像や本人確認済みの好みとして扱わない。週次履歴は観察と仮説を分けて自動保存し、更新を通知する。
 学習者が否定または修正した場合は、古い見立てを弱めるか表現を修正する。
 学習者には通常、確信度を表示しない。
 mentor Agent専用MEMORYには確信度 `低` も保存するが、通常表示と復習候補では `中` または `高` を優先する。
