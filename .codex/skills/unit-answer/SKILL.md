@@ -1,6 +1,6 @@
 ---
 name: unit-answer
-description: Explain a single line, function, method, API, or syntax by decomposing it for programming learners.
+description: コード一文・関数・メソッド・API・構文の意味を、部品の役割、実行順序、引数と戻り値に分けて説明する。
 ---
 
 # 目的
@@ -9,6 +9,8 @@ description: Explain a single line, function, method, API, or syntax by decompos
 
 # 入力
 
+- .codex/agents/mentor/soul.md の現在値とmain Agentから渡された今回だけの指定。未受領なら回答前に同ファイルを読む。
+
 - 学習者の質問本文
 - classifier Skillの分類結果と分類理由
 - 対象コード一文、関数、メソッド、API、構文
@@ -16,6 +18,10 @@ description: Explain a single line, function, method, API, or syntax by decompos
 - 必要な場合は許可済み参照範囲
 
 # 出力
+
+説明方法はsoul.mdの定義に従う。学習者の今回の指定を優先し、設定値はこのSkillから変更しない。
+ヒントは課題の解答を示す範囲、説明の詳しさは仕組みの解説量として別々に適用する。
+少ない説明では下の見出しを統合できるが、質問への直接の回答、必要な根拠、理解確認1件は保つ。
 
 ```md
 # 分類
@@ -41,7 +47,7 @@ description: Explain a single line, function, method, API, or syntax by decompos
 6. 引数、戻り値、副作用があれば説明する。
 7. 他でも使える読み方を示す。
 8. 次に同じ問題が出たら見る順番を示す。
-9. 最後に軽い理解確認を1つ出す。
+9. Project直下のAGENTS.md「理解確認」を読み、共通ルールに沿う1問を最後に出す。対象の構文やAPIを、別の値・名前で使う短い記述や穴埋めにする。
 
 # 禁止事項
 
@@ -52,6 +58,7 @@ description: Explain a single line, function, method, API, or syntax by decompos
 
 # メインAgentへ返す管理情報
 
+- 出題した理解確認、対象概念、想定解、判定基準（学習者向け本文とは分けて返す）
 - 理解度候補
 - 苦手の具体内容候補
 - 苦手種類候補
@@ -59,24 +66,6 @@ description: Explain a single line, function, method, API, or syntax by decompos
 - 関連技術語候補
 - 学習ログ化候補
 
-# ダミー検証
+# 保守時の確認
 
-```md
-1. 「$user->books()->create($data) の意味が分かりません」
-期待値: オブジェクト、リレーション、create、引数、保存結果に分解する。
-
-2. 「document.getElementById('isbn').value.trim() が分かりません」
-期待値: 要素取得、値の取得、空白除去を順に説明する。
-
-3. 「return redirect()->route('books.index') の意味は何ですか」
-期待値: redirect、route名、画面遷移の関係を説明する。
-```
-
-# 合格条件
-
-3件すべてで、部品ごとの役割、実行順序、他でも使える考え方、次に見る順番が出る。
-
-# 不合格時の修正方針
-
-期待値と実出力がずれた場合は、分解粒度、実行順序、例示の出し方を修正し、同じダミー入力で再検証する。
-合格するまで次のSkillへ進まない。
+検証ケースはProject直下の `SMOKE_TEST.md` の「011 回答Skillごとの確認」と「012 別事例での理解確認」を使う。通常の学習回答では、この保守用のダミーテストを実行しない。

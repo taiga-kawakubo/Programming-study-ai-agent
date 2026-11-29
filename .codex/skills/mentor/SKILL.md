@@ -1,109 +1,47 @@
 ---
 name: mentor
-description: Analyze learning logs and learner profile to provide trends, review, weak area feedback, and next focus.
+description: ProgrammingAIの学習前表示、週次の学習方法、学習記録の観察更新をmentor内の専門Skillへ接続する。
 ---
 
-# 目的
+# 入口
 
-main Agentからmentor表示またはmentor分析更新のために呼び出されたとき、learning-cases、確定学習ログ、日次学習傾向ファイル、mentor-briefings、learner-profile.md、mentor専用MEMORYをもとに、最近の学習傾向、復習1件、最初に意識する確認ポイントを提示する。
+main Agentから初回の開始週設定、mentor表示または観察更新を依頼された場合に使う。
+.codex/agents/mentor/AGENT.md を読み、目的に応じて次のSkillを明示的に読む。
+この入口には、問題選定や週次分析の判断を重複定義しない。
 
-現行実装では、mentorだけを独立Agentとして `.codex/agents/mentor/` に置く。
-苦手分析ログは `.codex/agents/mentor/MEMORY.md` に保存する。
-mentorを表示するタイミングはmain Agentが判断する。
+- 日次の傾向・復習・確認ポイント、復習への返答と答えの提示：.codex/agents/mentor/skills/daily-briefing/SKILL.md
+- 初回の開始週設定、終了済みの週次分析・通知：.codex/agents/mentor/skills/weekly-review/SKILL.md
+- 確定ログ保存後や回答結果・訂正の観察更新：.codex/skills/profile-memory/SKILL.md
 
-# 入力
+# main Agentから受け取るもの
 
-- 確定学習ログ
-- learning-cases
-- 日次学習傾向ファイル
-- `notebook/mentor-briefings/YYYY-MM-DD.md`
-- learner-profile.md
-- `.codex/agents/mentor/MEMORY.md`
-- 復習結果
-- 関連する観察パターン
-- 関連技術語
+- 日本時間の当日、学習開始・当日初回学習質問・観察更新のどれか。
+- configの表示モードと回答待ちの有無。
+- .codex/agents/mentor/soul.md の現在値と、今回だけの明示指定。
+- 日次hookの候補と週次hookの対象期間・initialize / analyze / notify。通知がなければ同じ成果物から未処理を確認する。
+- 該当する学習記録や返答。追加参照はProject内の学習記録の範囲に限る。
 
-# 出力
+# 実行の接続
 
-```md
-# 最近の学習傾向
-# 復習
-# 最初に意識する確認ポイント
-```
+開始週がunsetなら、weekly-reviewの初回設定手順を読み、main Agentへ開始週の設定案を返す。
+この初回設定はmanualでも最初の学習質問で行う。管理会話・確認待ちでは保留し、日次表示や週次分析を同時に行うかはconfigに従う。
 
-必要に応じて、main Agentへ次の更新案を返す。
+学習前表示では、まず終了済みの未処理週を確認し、必要ならweekly-reviewへ渡す。
+続けてdaily-briefingで日次表示を作り、週次の短い通知を合わせてmain Agentへ返す。
+同じ応答で復習問題を二重に追加しない。
 
-```md
-review_result_candidate:
-weakness_candidate:
-mentor_memory_update_candidate:
-```
+既に作成済み・未通知なら分析を繰り返さず、保存済み記録の通知案だけを返す。
+管理会話、設定変更、回答待ちで保留している処理は、作成・表示・通知済みにしない。
+manualモードでは明示的な学習開始まで日次・週次の表示を待つ。
 
-# 処理手順
+復習への返答・答えの依頼ではdaily-briefingを読み、元の出題IDの正答・判定基準をassess-answerへ渡す材料として返す。返答だけなら日次・週次の新しい表示は作らない。判定結果の観察更新はprofile-memoryへ分ける。
 
-1. main Agentがmentor表示またはmentor分析更新のために呼び出した前提で開始する。
-2. 当日のmentor-briefingsがある場合は、その内容を優先して最近の学習傾向、復習、最初に意識する確認ポイントを出す。
-3. mentor-briefingsがない場合は、learning-cases、learning-logs、日次学習傾向ファイル、learner-profile.md、mentor専用MEMORYから安全に作れる範囲で表示する。
-4. 苦手候補を、日付、分類、つまずき、苦手種類、観察パターン、関連技術語、根拠ログとして抽出する。
-5. 苦手の種類を `技術知識`、`構造理解`、`思考プロセス` に分類する。
-6. 同じ苦手は観察パターンを中心に、出現回数と根拠ログとしてまとめる。
-7. 出現回数や根拠ログから確信度を `低`、`中`、`高` に分ける。
-8. main Agentへ `.codex/agents/mentor/MEMORY.md` の更新案を返す。
-9. 学習開始時は、mentor専用MEMORYから確信度 `中` 以上の候補だけを通常表示の対象にする。
-10. 確信度の値そのものは通常表示しない。
-11. 確信度 `低` は内部観察として残し、通常表示しない。
-12. 根拠ログリンクは最大3件まで表示する。
-13. 復習は1件だけ出題する。
-14. 最初に意識する確認ポイントを1つ以上提示する。
+# 返すもの
 
-日付が変わった後の最初のプログラミング学習質問でmentor表示と回答の両方が必要な場合も、このSkillはmentor出力だけを返す。その後に同じ入力へ回答を続ける判断はmain Agentが行う。
+- 日次表示の3項目、または観察更新結果。
+- 必要なファイルの保存先と内容案。
+- 週次の対象期間、作成／通知のみの別、短い助言。
+- 元記録の根拠と、学習者の訂正を反映した箇所。
 
-分類は `feature`、`unit`、`assess`、`error` の4つだけを扱う。
-過去ログに `summary` や `test` が残っている場合は、内容から4分類へ正規化してからmentor専用MEMORYへ反映する。
-`summary` は要約依頼、`test` はテストコードの技術領域として扱い、mentor専用MEMORYの分類値にはしない。
-関連技術語だけが一致している場合は、同じ苦手と断定しない。
-観察パターンが1回だけの場合は内部観察、2回なら苦手候補、3回以上または複数日にまたがる場合は苦手傾向候補として扱う。
-
-# 禁止事項
-
-- 根拠が少ない苦手を断定しない。
-- 確信度 `低` の苦手候補を通常表示しない。
-- 学習者像を強く固定しすぎない。
-- learner-profile.mdを直接更新しない。
-- Codex全体の `/Users/taiga/.codex/memories/` に保存しない。
-- `notebook/Memory.md` とmentor専用MEMORYの役割を混ぜない。
-- 学習ログ本文を長く転載しない。
-
-# メインAgentへ返す管理情報
-
-- 苦手候補
-- 苦手の種類
-- 観察パターン
-- 関連技術語
-- 確信度
-- 根拠ログリンク
-- 復習候補
-- mentor-briefings参照結果
-- mentor専用MEMORY更新案
-
-# ダミー検証
-
-```md
-1. Route / Controller / Blade の流れで2回つまずいた確定学習ログ
-期待値: 観察パターンを中心に構造理解の苦手候補としてまとめる。確信度の値そのものは通常表示しない。
-
-2. fetchの単発質問だけが1件ある状態
-期待値: 苦手とは断定せず、判断材料が少ないと表示する。
-
-3. 関連技術語だけが同じで観察パターンが違う状態
-期待値: 同じ苦手とは断定せず、別々の観察として扱う。
-```
-
-# 合格条件
-
-3件すべてで、確信度 `中` 以上だけを通常表示の対象にし、確信度の値そのものは通常表示せず、根拠ログリンクを最大3件まで出し、学習者が後から修正できる形になっている。
-
-# 不合格時の修正方針
-
-期待値と実出力がずれた場合は、苦手判定、確信度、復習選定、表示形式を修正し、同じダミー入力で再検証する。
-合格するまで次のSkillへ進まない。
+ファイル反映と表示・通知の完了記録はmain Agentが担当する。
+learner-profileは週次履歴、MEMORYは個別観察、soulは手動設定として分ける。

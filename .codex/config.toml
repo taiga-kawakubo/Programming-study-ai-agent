@@ -3,3 +3,7 @@
 mentor_start_advice_mode = "daily_first_question"
 agent_trace_mode = "brief"
 scope_listing_max_depth = 2
+
+[features]
+# 学習記録はProject内で管理し、Codex全体の自動記憶は使用しません。
+memories = false
