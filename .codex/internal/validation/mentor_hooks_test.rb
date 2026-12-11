@@ -202,11 +202,12 @@ class MentorHooksTest < Minitest::Test
   end
 
   def test_actual_hook_commands_work_together_in_isolated_project
-    write("learning-cases/2026-10-04.md", "## 2026-10-04-001 Route\ncase_id: 2026-10-04-001\nstatus: in_progress\nmain_topic: Laravel\nnext_action: 接続先を確認\n")
-    write(".codex/agents/mentor/soul.md", "ヒント: 少ない\n図解: 普通\n説明の詳しさ: 普通\n")
+    write("learning-cases/2026-10-04.md", "## 2026-10-04-001 Route\ncase_id: 2026-10-04-001\nmain_topic: Laravel\nrelated_terms: Route\n")
+    write(".codex/agents/mentor/soul.md", "設計ヒント: 少ない\n実装ヒント: 普通\n図解: 普通\n説明の詳しさ: 普通\n")
     original = File.read(File.join(@root, "learning-cases/2026-10-04.md"))
     config = JSON.parse(File.read(File.join(PROJECT_ROOT, ".codex/hooks.json")))
     handlers = config.fetch("hooks").fetch("UserPromptSubmit").flat_map { |group| group.fetch("hooks") }
+    assert_equal 3, handlers.size
     FileUtils.mkdir_p(File.join(@root, ".codex/internal"))
     FileUtils.cp_r(File.join(PROJECT_ROOT, ".codex/internal/scripts"), File.join(@root, ".codex/internal"))
     nested = File.join(@root, "作業フォルダ with spaces", "子フォルダ")
@@ -228,23 +229,20 @@ class MentorHooksTest < Minitest::Test
     git_output, = Open3.capture3(env, "/bin/sh", "-c", "command -v git", chdir: nested)
     assert_empty git_output
 
-    # 登録順に依存せず、inboxを先に実行しても日次・週次は同じ候補を返す。
+    # 登録順に依存せず、日次・週次は同じ候補を返す。
+    before = snapshot
     [@root, nested].each do |directory|
       handlers.reverse_each do |handler|
         output, error, status = Open3.capture3(env, handler.fetch("command"), chdir: directory)
         assert status.success?, error
         assert_empty error
-        if handler.fetch("command").include?("inbox_status")
-          assert_includes output, "未完了"
-        else
-          payload = JSON.parse(output).fetch("hookSpecificOutput")
-          assert_equal "UserPromptSubmit", payload.fetch("hookEventName")
-          expected = handler.fetch("command").include?("soul_on_prompt") ? "ヒント: 少ない" : "SKILL.md"
-          assert_includes payload.fetch("additionalContext"), expected
-        end
+        payload = JSON.parse(output).fetch("hookSpecificOutput")
+        assert_equal "UserPromptSubmit", payload.fetch("hookEventName")
+        expected = handler.fetch("command").include?("soul_on_prompt") ? "設計ヒント: 少ない\n実装ヒント: 普通" : "SKILL.md"
+        assert_includes payload.fetch("additionalContext"), expected
       end
     end
-    assert File.file?(File.join(@root, "learning-cases/inbox/Laravel.md"))
+    assert_equal before, snapshot
     assert_equal original, File.read(File.join(@root, "learning-cases/2026-10-04.md"))
     refute File.exist?(File.join(@root, "notebook/mentor-briefings/2026-10-05.md"))
     assert_equal "analyze", weekly.pending_weeks.first[:action]

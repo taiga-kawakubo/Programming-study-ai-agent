@@ -1,0 +1,12 @@
+## <%= data.fetch("case_id") %> <%= data.fetch("title") %>
+<!-- metadata:start -->
+<% FIELDS.each do |key| -%>
+<%= key %>: <%= data.fetch(key) %>
+<% end -%>
+<!-- metadata:end -->
+
+<% BODY.each do |key| -%>
+### <%= key %>
+<%= data.fetch(key) %>
+
+<% end -%>

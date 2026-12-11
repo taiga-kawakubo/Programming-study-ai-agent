@@ -10,7 +10,6 @@ header = File.readlines(path, chomp: true).first(40)
 
 rules = {
   'case_id' => /^case_id:\s+\d{4}-\d{2}-\d{2}-\d{3}\s*$/,
-  'status' => /^status:\s+(?:in_progress|completed)\s*$/,
   'main_topic' => /^main_topic:\s+\S.*$/,
   'related_terms' => /^related_terms:\s+\S.*$/,
   'next_action' => /^next_action:\s+\S.*$/,

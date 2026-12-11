@@ -7,12 +7,10 @@
 | AGENTS.md | AgentとサブAgentの責務を説明する | main Agentまたは保守者 | 原則いいえ |
 | PROJECT_STRUCTURE.md | ディレクトリと主要ファイルの役割を説明する | main Agentまたは保守者 | 原則いいえ |
 | SMOKE_TEST.md | 最小フローと統合確認の手順を記録する | main Agentまたは保守者 | 原則いいえ |
-| .codex/hooks.json | UserPromptSubmit hookに日次・週次の判定とinbox/outbox確認scriptを登録する | main Agentまたは保守者 | 原則いいえ |
+| .codex/hooks.json | UserPromptSubmit hookに日次・週次の判定とsoul読込を登録する | main Agentまたは保守者 | 原則いいえ |
 | .codex/internal/scripts/ | hookから実行する機械的な補助scriptを置く | main Agentまたは保守者 | 原則いいえ |
 | .codex/internal/validation/ | 設定値と保存済み分類ラベルの整合性を確認する最小チェッカーを置く | main Agentまたは保守者 | 原則いいえ |
 | learning-cases/ | 日付ごとの一次学習記録を置く | main Agent | 原則いいえ |
-| learning-cases/inbox/ | in_progressのLearning Caseへの分野別リンク集を置く | hook script | 原則いいえ |
-| learning-cases/outbox/ | completedのLearning Caseへの分野別リンク集を置く | hook script | 原則いいえ |
 | learning-logs/ | 確定学習ログを直下に置く | main Agent | 修正が必要な場合のみ |
 | notebook/ | 日次傾向とmentor-briefingsを置く | main Agent | 訂正はchatで伝える |
 | .codex/config.toml | 実際の設定値 | main Agentまたは学習者 | はい |
@@ -28,30 +26,19 @@
 
 | 場所 | 役割 |
 | --- | --- |
-| `.codex/hooks.json` | 入力時に日次・週次の判定とinbox/outbox確認を呼び出す |
-| `.codex/internal/scripts/soul_on_prompt.rb` | 入力ごとにsoul.md全文をmain Agentへ渡す。設定・学習記録は変更しない |
+| `.codex/hooks.json` | 入力時に日次・週次の判定とsoul読込を呼び出す |
 | `.codex/internal/scripts/daily_rollup_on_prompt.rb` | 前日要約の未作成、当日メモの未作成・未表示をmain Agentへ伝える |
 | `.codex/internal/scripts/weekly_review_on_prompt.rb` | 終了済みの月〜日のうち、未分析・未通知の週をmain Agentへ伝える |
-| `.codex/internal/scripts/inbox_status_on_prompt.rb` | Learning Case本体からinbox/outboxリンク集を再生成し、未完了テーマがあれば一言だけ通知する |
 | `notebook/daily-learning-profiles/YYYY-MM-DD.md` | 前日のLearning Caseから作成した日次学習傾向 |
 | `notebook/mentor-briefings/YYYY-MM-DD.md` | その日の学習開始時にmentorが読む学習前メモ |
 
 分析本文は日本語Skillが作り、main Agentが保存する。日次・週次hookはファイルを書かない。
 学習ケースは `learning-cases/`、確定ログは `learning-logs/`、日次傾向と学習前メモは `notebook/`、観察と週次履歴は `.codex/agents/mentor/` に保存する。
 
-## inbox/outbox索引の役割
+## 質問別の一次記録
+`.codex/internal/scripts/learning_case.rb` が `.codex/skills/learning-log-workflow/templates/learning_case.md.erb` を使って1件を生成し、main Agentが日付別の正本に追記する。mentor/rulesには設計練習・一日の復習・設定変更の詳細を置く。
 
-inbox/outboxは、Learning Case本体ではなく、自動生成されるリンク集である。
-
-| 場所 | 役割 |
-| --- | --- |
-| `learning-cases/YYYY-MM-DD.md` | Learning Caseの正本 |
-| `learning-cases/inbox/*.md` | `status: in_progress` のLearning Caseへの分野別リンク集 |
-| `learning-cases/outbox/*.md` | `status: completed` のLearning Caseへの分野別リンク集 |
-
-`learning-logs/` は確定学習ログ本体を直下に置く場所であり、`learning-logs/inbox/` と `learning-logs/outbox/` は作らない。
 確定学習ログのファイル名は `YYYY-MM-DD-NNN-日本語件名.md` を基本にする。
-リンク集はUserPromptSubmit hookで再生成されるため、直接編集しない。
 
 ## `.codex/agents/mentor/` の役割
 
@@ -83,8 +70,7 @@ inbox/outboxは、Learning Case本体ではなく、自動生成されるリン�
 - `.codex/agents/mentor/MEMORY.md` 内の具体的な苦手分析ログ
 
 配布用テンプレートを更新するときは、学習者個人のログを同期しない。
-配布時の週次履歴は空にし、weekly_review_startはunsetとする。main Agentが最初の学習時に、その週の月曜を開始週として設定する。
-Git履歴は含めない。hookは現在のフォルダから親をたどってProject内のscriptを探すため、Git初期化なしで動作する。
+配布時は週次履歴を空にし、weekly_review_start を unset にする。初回学習時に開始週を設定する。Git履歴は含めない。
 hook、script、分類ガード、Skill、設計書、内部検証ハーネスなど、Agentの仕組みに関する変更だけを反映する。
 
 ## 要件定義と保守ガイド

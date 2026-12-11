@@ -27,32 +27,17 @@ ProgrammingAIの設計・保守・設定相談や雑談だけでは、Learning C
 複合した依頼では「保存しない」「先に見せて」などの明示条件を優先する。
 候補の修正が終わったら、既存の保存許可と指定条件を確認する。許可済みで条件も満たせば再確認せず保存し、意思が未確認ならその点だけを聞く。
 
-# 一次記録と状態
+# 質問ごとの一次記録
 
-プログラミング学習質問は、確定ログの保存許可にかかわらず `learning-cases/YYYY-MM-DD.md` に記録する案を返す。
-1件ごとに `## YYYY-MM-DD-NNN 学習テーマ` の見出しを置き、次の管理情報と、質問・分類・つまずき・学習内容を残す。
+日本時間の質問日ごとに learning-cases/YYYY-MM-DD.md へ追記する。実質的な学習質問1件につき1見出し。同じテーマの追質問・再レビューも別の質問として残す。新規と継続の振り分け、完了管理、索引は不要。進行だけの入力、管理会話は記録しない。理解確認への返答・保存結果は出題日とIDで元の記録に追記し、履歴を消さない。
+main Agentは当日の最大連番の次を使い、保存直前にも重複を確認する。次の全項目を文字列とするJSONを標準入力から ruby .codex/internal/scripts/learning_case.rb に渡し、成功した標準出力だけを追記する。共通書式は templates/learning_case.md.erb。失敗時は入力を直して再検証する。旧記録は書き換えない。
 
-```md
-case_id: YYYY-MM-DD-NNN
-status: in_progress / completed
-main_topic: 主要テーマを1つ
-related_terms: 関連語をカンマ区切りで1つ以上
-next_action: 次に確認する具体的な行動
-```
-
-- 質問分類は `feature`、`unit`、`assess`、`error` の4つだけ。`summary` は要約・ログ化の契機、`test` は技術領域として扱う。
-- 一次記録と確定学習ログの質問分類は、分類名と分類理由を別の行にする。`分類:` の値は上の4種類から1つだけとし、句点・説明文・補足・複数分類を加えない。理由や補足は `分類理由:` に書く。追質問の分類を記録するときも同じ形式にする。
-
-  ```md
-  分類: assess
-  分類理由: 学習者が作成したコードの評価を依頼した。
-  ```
-
-  これは新しく記録する内容の形式であり、過去ログを一括で書き換える指示ではない。既存の複数分類から主分類を推測して自動変更しない。
+- title、case_id（YYYY-MM-DD-NNN）、main_topic、related_terms、classification（単一の分類名）
+- 分類理由、質問内容、学習内容、つまずき、苦手種類候補、観察パターン、関連技術語、理解確認、回答結果、ヒント利用状況。質問の言葉を保ち、秘密は除外。材料不足は未確認、未回答や利用不明を区別する。コード例は閉じたコードブロックにする。
+- 質問数と苦手の発生回数は別。関連する一連の質問はmentorが根拠を照合し、一つの観察として扱う。レビューは assess で記録し、学習段階の変更や復帰先の追加管理はしない。
+- 確定ログは従来の技術本文と保存許可・検証手順を維持。分類理由を分類名と分ける。
 
 - 一次観察として `苦手種類候補`、`観察パターン`、`関連技術語` を残す。苦手種類候補は `技術知識`、`構造理解`、`思考プロセス` から選ぶ。判断材料がなければ未確認とし、単発の観察や技術語だけで苦手と断定しない。
-- 参照範囲、理解確認、保存に必要な確認、保存・検証の未完了、戻る価値のある未解決事項があれば `in_progress` を維持する。
-- 質問サイクルが一区切りになり、待機や継続がなければ `completed` にする。完全習得の意味ではなく、保存成功や保存拒否だけで他の待機を消さない。
 - 保存依頼がなく、繰り返しのつまずき・明確な進展・重要な未解決事項がある場合に限り、必要な軽量メモ候補を返す。Agentの観察であることを明示し、確定ログや学習者の明言として扱わない。ログ化しない場合も、Learning Caseの一次観察は分析の根拠にできる。
 - 復習への返答は、元の出題日のmentor-briefingsの出題IDに対応づけ、回答日・返答の要点・判定根拠と正答の提示日時を返す。今回の入力が答えを求めただけで新しい解答を含まなければ、既存の回答状態・返答・判定理由を保持し、Aを提示した事実だけを追記する。まだ解答がない問題だけ未回答を維持する。再表示で回答結果や観察回数を重複させず、未回答から理解済みを推測しない。確定学習ログへ理解確認の履歴を写さない。
 
@@ -75,7 +60,7 @@ AGENTS.md「理解確認」に沿って出題した問題は、元のLearning Ca
 学習が未完了でも保存依頼があれば保存案を作り、技術的に未確認・未解決の内容を記す。理解確認への未回答など、会話上の待機状態は本文へ転記せず、必要な状態は管理情報とLearning Caseで扱う。
 
 確定ログにはLearning Caseと同じ5つの管理情報を先頭に置く。
-`case_id` は元Caseと一致させ、`status` は保存時点の状態にする。ファイル名の連番はログ用の連番なので、Caseの末尾と異なってよい。
+`case_id` は元Caseと一致させる。ファイル名の連番はログ用の連番なので、Caseの末尾と異なってよい。
 過去の不完全なログを新規ログの型にせず、保存後に元Caseの状態が変わっても確定済みログを書き換えない。
 
 ## 完成前の確認：学習内容のみをログ化する
@@ -114,7 +99,6 @@ AGENTS.md「理解確認」に沿って出題した問題は、元のLearning Ca
 # 日本語件名
 
 case_id: YYYY-MM-DD-NNN
-status: in_progress / completed
 main_topic: 主要テーマを1つ
 related_terms: 関連語1, 関連語2
 next_action: 次に確認する具体的な行動
@@ -155,15 +139,14 @@ next_action: 次に確認する具体的な行動
      learning-logs/YYYY-MM-DD-NNN-日本語件名.md
    ```
 
-   scriptは先頭40行の `case_id`、`status`、`main_topic`、`related_terms`、`next_action` の有無・値・形式だけを検証する。参考文献の公式性や内容の裏付けはmain Agentが資料本文と照合する。公式資料が未確認でも、その理由と本文の不確かさが記録されていれば保存は可能。
+   scriptは先頭40行の `case_id`、`main_topic`、`related_terms`、`next_action` の有無・値・形式だけを検証する。参考文献の公式性や内容の裏付けはmain Agentが資料本文と照合する。公式資料が未確認でも、その理由と本文の不確かさが記録されていれば保存は可能。
 4. 保存や検証が失敗したら完了と通知せず、不足を修正して再検証する。解消できなければ未完了として伝える。
-5. 成功後、元Caseに保存先と結果を記録し、状態と `next_action` を更新する。mentorへ観察更新を依頼し、main Agentが更新案を確認して反映する。
+5. 成功後、元Caseに保存先と結果を記録し、保存の検証結果を追記する。mentorへ観察更新を依頼し、main Agentが更新案を確認して反映する。
 6. チャットには保存完了とファイルへのリンクを短く返す。公式資料や対象の版に未確認部分があれば添える。本文の再掲、追加の保存確認、保存完了だけを理由とする理解確認は加えない。同じ入力に別の学習質問があれば、その回答も続ける。
 
 # 保存先と他の処理との分担
 
-- Learning Case本体は `learning-cases/YYYY-MM-DD.md` に置く。`learning-cases/inbox/` と `learning-cases/outbox/` はhookが再生成するリンク集であり、このSkillは直接作成・編集しない。
-- `learning-logs/` は確定ログを直下に保存する場所であり、inbox/outboxを作らない。
+- `learning-logs/` は確定ログを直下に保存する。
 - 学習記録はProject内に限定する。`~/.codex/memories/`、`.codex/memories/`、`extensions/ad_hoc/notes/` やNotionを保存先にせず、Notion用ドラフトも作らない。Project外を保存先にしそうになったら止め、Project内の保存先を確認してから進める。
 - 日次の保存案はdaily-briefing、週次履歴・通知はweekly-review、個別の観察更新はprofile-memoryが担当する。保存先と実際の反映は `AGENTS.md` のmain Agentの責任に従う。
 - 説明スタイルは `.codex/agents/mentor/soul.md` に従い、学習成果や週次分析によって自動変更しない。
@@ -174,10 +157,9 @@ next_action: 次に確認する具体的な行動
 learning_case_record_required: true / false
 learning_case_update_candidate:
   case_id:
-  status: in_progress / completed
   main_topic:
   related_terms:
-  next_action:
+  classification:
 log_recommendation: log / no_log / not_applicable
 log_trigger: learning_question / explicit_save_request / accepted_save_proposal / summary_only / preview_request / learner_revision / agent_judgment
 reason: 判断理由と保存許可の根拠、または不足する確認
@@ -190,7 +172,6 @@ next_user_reply: none / log_decision / learner_revision / save_permission / scop
 light_memo_candidate:
 confirmed_log_candidate:
   case_id:
-  status: in_progress / completed
   main_topic:
   related_terms:
   next_action:
