@@ -18,11 +18,6 @@
             "type": "command",
             "command": "hook_root=\"$(pwd)\"; while [ ! -f \"$hook_root/.codex/internal/scripts/weekly_review_on_prompt.rb\" ]; do [ \"$hook_root\" = \"/\" ] && exit 0; hook_root=\"$(dirname \"$hook_root\")\"; done; ruby \"$hook_root/.codex/internal/scripts/weekly_review_on_prompt.rb\"",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "hook_root=\"$(pwd)\"; while [ ! -f \"$hook_root/.codex/internal/scripts/inbox_status_on_prompt.rb\" ]; do [ \"$hook_root\" = \"/\" ] && exit 0; hook_root=\"$(dirname \"$hook_root\")\"; done; ruby \"$hook_root/.codex/internal/scripts/inbox_status_on_prompt.rb\"",
-            "timeout": 10
           }
         ]
       }

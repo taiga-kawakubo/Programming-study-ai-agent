@@ -185,9 +185,9 @@ error回答では、次を重視する。
 
 ### 手動の説明スタイル
 
-.codex/agents/mentor/soul.mdの「ヒント」「図解」「説明の詳しさ」を、それぞれ少ない・普通・多いから選ぶ。初期値は普通。
+.codex/agents/mentor/soul.mdの「設計ヒント」「実装ヒント」「図解」「説明の詳しさ」を、それぞれ少ない・普通・多いから選ぶ。
 ヒントは課題の正答をどこまで見せるか、説明の詳しさは仕組みの説明量を変える。
-多いヒントでは正答・解法・必要な完成コードを理由とともに示す。理解確認用の別事例では、問題の後の折りたたみAに置く。APIや用語の意味には少ない設定でも直接答える。
+実装ヒントが多い場合は正答・解法・必要な完成コードを理由とともに示す。理解確認用の別事例では、問題の後の折りたたみAに置く。APIや用語の意味には少ない設定でも直接答える。
 日次復習は回答後にAを示す規則を優先し、多いヒント設定だけでは初回に正答を表示しない。
 図解の適用条件と各値の意味はsoul.mdを正本とし、main Agentと各回答Skill、mentorが参照する。
 その場の明示指定を保存値より優先する。今回だけの指定は保存せず、今後の設定変更を明示された場合だけmain Agentが現在値を更新する。
@@ -280,8 +280,8 @@ Learning Caseへの一次記録
 `内容をまとめてほしい` だけなら、チャットで要約し、確定ログの保存や保存確認待ちへは自動で進めない。保存やログ化も指示されていれば直接保存する。
 「保存前に内容を見せて」などの明示指定がある場合だけ候補を表示し、その確認が終わるまで保存を待つ。
 対象が不明な場合は範囲だけを確認する。理解したという申告や、保存提案以外への「はい」は保存許可にしない。
-同じCase・内容を保存済みなら既存のリンクを返す。保存・検証が未完了なら完了通知やCaseの完了扱いをしない。
-保存の成功後も未解決事項や理解確認待ちが残るCaseはin_progressを維持する。保存完了だけの通知では追加の理解確認を出さない。
+同じCase・内容を保存済みなら既存のリンクを返す。保存・検証が未完了なら完了通知をしない。
+保存完了だけの通知では追加の理解確認を出さない。
 直接保存への方針変更を理由に、既存の保存待ちや全ての学習質問を一括で確定ログ化しない。
 
 学習者が保存しないと答えた場合、確定学習ログと軽量メモを保存しない。
@@ -295,21 +295,7 @@ Agent判断による軽量メモは、繰り返しのつまずきや重要な未
 資料や版の一致を確認できない場合は、理由と本文の未確認事項を残す。保存許可があればログは保存でき、通知にも未確認の旨を添える。対応する外部資料がない観察には、該当なしの理由を記す。
 詳細な判断と確認手順はlearning-log-workflow Skillにまとめる。この規則は今後の確定ログに適用し、既存ログを自動で書き換えない。
 
-Learning Caseには、学習者が後から途中の学習に戻れるように、1件ごとに `## YYYY-MM-DD-NNN 学習テーマ` の見出しを置き、次の管理情報を持たせる。
-
-```md
-case_id: YYYY-MM-DD-NNN
-status: in_progress / completed
-main_topic: Laravel
-related_terms: PHP, Laravel, Route, Controller
-next_action: 次に確認すること
-```
-
-`status` は `in_progress` と `completed` の2つだけを使う。
-`in_progress` は、参照範囲確認、理解確認、ログ化判断、保存判断、未解決事項など、後で戻る価値がある状態である。
-`completed` は、完全習得ではなく、その質問サイクルが一区切りになった状態である。
-`main_topic` は分野別索引に使う主分類として1つだけ記録する。
-`related_terms` は複数記録できる補助タグとして扱う。
+質問ごとに同一ERBで当日の正本へ追記する。管理範囲には case_id、main_topic、related_terms、classification を各1回記録する。本文のコード例を管理情報として読まない。理解確認の返答は元の出題に対応づける。レビューは assess として扱い、段階は変更しない。
 
 ## 11. 保存先要件
 
@@ -317,8 +303,6 @@ ProgrammingAIの学習データ保存先は、このProject内に限定する。
 
 ```md
 learning-cases/
-learning-cases/inbox/
-learning-cases/outbox/
 learning-logs/
 notebook/
 .codex/agents/mentor/MEMORY.md
@@ -338,13 +322,8 @@ extensions/ad_hoc/notes/
 外部サービスへの自動保存もしない。
 
 `learning-cases/YYYY-MM-DD.md` は、日付ごとの一次記録の正本である。
-`learning-cases/inbox/*.md` と `learning-cases/outbox/*.md` は、正本へのリンク集として扱う。
-学習内容の本体は、inbox/outboxへ移動しない。
 
-`learning-cases/inbox/*.md` には `status: in_progress` のLearning Caseへのリンクを置く。
-`learning-cases/outbox/*.md` には `status: completed` のLearning Caseへのリンクを置く。
 `learning-logs` は確定学習ログを直下に置く場所である。
-`learning-logs/inbox/` と `learning-logs/outbox/` は作らない。
 
 ## 12. mentor要件
 
@@ -365,9 +344,6 @@ mentorは学習記録から「最近の学習傾向」「復習」「最初に�
 日本時間の毎週月曜以降、日次と同じ学習前表示時に、前週の月〜日を対象として分析する。
 月曜に投稿がなければ次の学習質問で実行し、複数週が未処理なら週ごとに古い順で残す。
 開始週はlearner-profile.mdのweekly_review_startとし、それより前へは自動でさかのぼらない。
-初期化版ではunsetとし、main Agentが確認待ちのない最初の学習開始・学習質問で、その時点の日本時間の週の月曜を設定する。
-管理会話では設定しない。manualでも開始週だけは最初の学習質問で設定するが、表示・分析・通知は学習開始まで待つ。
-開始週の分析は翌月曜以降から行う。unset以外の不正値や項目の欠落は自動で置き換えない。
 
 mentor-briefingsを入口に対象週の元記録も確認する。最終日の学習やbriefingがない日を取りこぼさない。
 実際の学習日、元ファイル、見出しを照合し、複数briefingに再掲された同じ学習や、対応する確定ログを重複計上しない。
@@ -385,8 +361,7 @@ UserPromptSubmitにcommand型の3処理を登録する。時刻実行ではな�
 | script | 責務 |
 | --- | --- |
 | daily_rollup_on_prompt.rb | 前日のLearning Caseがある場合の日次要約の未作成、当日メモの未作成・未表示を通知 |
-| weekly_review_on_prompt.rb | 初回の開始週設定、または終了済みの対象週の未分析・未通知を促す |
-| inbox_status_on_prompt.rb | Learning Caseのstatusとmain_topicを読み、inbox/outboxを再生成して未完了を通知 |
+| weekly_review_on_prompt.rb | 終了済みの対象週の未分析・未通知を通知 |
 
 日次・週次scriptは分析本文や成果物を書かず、main AgentへSkillのパスと必要な処理を伝える。
 main Agentが入力の種類、config、確認待ちを判定し、mentorの分析案を保存する。hookの実行順には依存しない。
@@ -479,7 +454,7 @@ ProgrammingAI専用の検証対象は、TOMLのルートにある次の3項目�
 `brief` では、学習者が流れを確認できる短い表示にする。
 
 ```md
-Agent経路: UserPromptSubmit hook -> 日次・週次判定 / inbox索引 -> config-guard -> soul設定 -> mentor -> classifier -> scope-reader -> learning-log-workflow -> feature-answer -> learning-log-workflow
+Agent経路: UserPromptSubmit hook -> 日次・週次判定 -> config-guard -> soul設定 -> mentor -> classifier -> scope-reader -> learning-log-workflow -> feature-answer -> learning-log-workflow
 ```
 
 `detailed` は保守確認用であり、通常学習では多用しない。
@@ -510,16 +485,13 @@ ProgrammingAIは、次の状態を満たすことを成功条件とする。
 - `main Agent`、回答系Skill、共通制御Skill、mentor Agentの違いを説明できる。
 - `feature / unit / assess / error` の分類基準と回答先を説明できる。
 - `learning-cases`、`learning-logs`、`notebook/daily-learning-profiles`、`notebook/mentor-briefings`、`.codex/hooks.json`、`.codex/internal/scripts`、`.codex/agents/mentor/MEMORY.md` の役割を混同しない。
-- Learning Caseの正本とinbox/outboxリンク集の役割を混同しない。
-- `status` は `in_progress` と `completed` だけを使う。
-- `learning-logs/inbox/` と `learning-logs/outbox/` を作らない。
 - 苦手判定は観察パターンの繰り返しを中心に行い、関連技術語だけで苦手を固定しない。
 - `agent_trace` を見て、どの処理経路を通ったか読める。
 - 修正前に、見るファイル、変更候補、検証方法を並べられる。
 - 学習者に対して、答えだけでなく確認順序と再利用できる考え方を返せる。
 - 確定学習ログは、学習者の承認後だけ保存される。
 - 日次・週次処理は成果物内の完了と表示・通知の記録で重複を避け、途中の処理を再開できる。
-- soul.mdの3項目が通常回答とmentorへ反映され、週次分析から自動変更されない。
+- soul.mdの4項目が通常回答とmentorへ反映され、週次分析から自動変更されない。
 - mentorは、根拠が少ない苦手を断定しない。
 
 ## 19. 変更時の原則
@@ -533,3 +505,5 @@ ProgrammingAIは、次の状態を満たすことを成功条件とする。
 5. 保守ガイドやSmoke Testの確認手順も更新が必要か。
 
 要件定義書は、Agentを複雑にするためではなく、判断基準を保守しやすくするために使う。
+
+配布時の weekly_review_start は unset とし、確認待ちのない初回学習時に設定する。管理会話では設定しない。

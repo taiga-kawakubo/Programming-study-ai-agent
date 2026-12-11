@@ -2,13 +2,13 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "../scripts/learning_case"
 
 module ProgrammingAI
-  VERSION = "2.4.0-config-classification-status-and-log-location-validation"
+  VERSION = "2.5.0-question-records"
   PROJECT_ROOT = File.expand_path("../../..", __dir__)
 
   VALID_CLASSIFICATIONS = %w[feature unit assess error].freeze
-  VALID_STATUSES = %w[in_progress completed].freeze
 
   # configのバリデーションの定義
   CONFIG_SCHEMA = {
@@ -85,8 +85,6 @@ module ProgrammingAI
     def run  #検証処理の順番を指定
       check_config
       check_classification_labels
-      check_learning_case_statuses
-      check_learning_logs_index_dirs_absent
       result
     end
 
@@ -171,25 +169,35 @@ module ProgrammingAI
       end
     end
 
-    def check_learning_case_statuses
-      status_entries.each do |source, value|
-        next if VALID_STATUSES.include?(value)
-
-        errors << "#{source}: invalid status #{value.inspect}"
-      end
-    end
-
-    def check_learning_logs_index_dirs_absent
-      %w[learning-logs/inbox learning-logs/outbox].each do |relative_path|
-        errors << "#{relative_path} is not allowed" if exist?(relative_path)
-      end
-    end
-
     def classification_entries
-      files = Dir.glob(File.join(root, "{learning-cases,learning-logs,.codex/agents/mentor}", "**", "*.md"), File::FNM_EXTGLOB)
+      files = Dir.glob(path("{learning-cases,learning-logs}/*.md")) + Dir.glob(path(".codex/agents/mentor/**/*.md"))
       files.flat_map do |file|
         source = file.delete_prefix("#{root}/")
-        extract_classifications(File.read(file)).map { |value| [source, value] }
+        text = File.read(file)
+        lines = LearningCase.visible(text)
+        if source.start_with?("learning-cases/")
+          rows = LearningCase.records(text)
+          ids = lines.map { |line| line[LearningCase::HEADING, 1] }.compact
+          rows.each do |row|
+            id = row["case_id"]
+            errors << "#{source}: duplicate or misplaced #{id}" unless ids.count(id) == 1 && File.basename(file, ".md") == id[0,10]
+          end
+          legacy = lines.take_while { |l| l != LearningCase::START }
+          extract_classifications(legacy.join("\n")).each do |value|
+            next if VALID_CLASSIFICATIONS.include?(value)
+            if value.match?(/\A(?:feature|unit|assess|error)(?:[（、\/]|の継続)/)
+              warnings << "#{source}: legacy classification #{value[0,18]}"
+            else
+              errors << "#{source}: invalid classification #{value.inspect}"
+            end
+          end
+          rows.map { |row| [source, row["classification"]] }
+        else
+          extract_classifications(lines.join("\n")).map { |value| [source, value] }
+        end
+      rescue ArgumentError => exception
+        errors << "#{source}: #{exception.message}"
+        []
       end
     end
 
@@ -213,20 +221,6 @@ module ProgrammingAI
       legacy ? legacy[1] : value
     end
 
-    def status_entries
-      files = Dir.glob(File.join(root, "{learning-cases,learning-logs}", "**", "*.md"), File::FNM_EXTGLOB)
-      files.flat_map do |file|
-        source = file.delete_prefix("#{root}/")
-        extract_statuses(File.read(file)).map { |value| [source, value] }
-      end
-    end
-
-    def extract_statuses(text)
-      text.lines.each_with_object([]) do |line, values|
-        match = line.strip.match(/\Astatus:\s*(\S+)/)
-        values << match[1] if match
-      end
-    end
   end
 
   class CLI
@@ -237,7 +231,7 @@ module ProgrammingAI
         validator = ProjectValidator.new(PROJECT_ROOT)
         result = validator.run
         if result[:ok]
-          puts "PASS: ProgrammingAI config, classification, status, and log location validation"
+          puts "PASS: ProgrammingAI config, classification and case metadata validation"
           puts JSON.pretty_generate(result) unless result[:warnings].empty?
         else
           warn JSON.pretty_generate(result)

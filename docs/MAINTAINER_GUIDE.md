@@ -44,8 +44,6 @@ AGENTS.md
 | 参照範囲を勝手に読む | `.codex/skills/scope-reader/SKILL.md` と `AGENTS.md` |
 | 回答の型が崩れる | 対象の回答Skill |
 | Learning Caseへの一次記録が変 | `.codex/skills/learning-log-workflow/SKILL.md` |
-| inbox/outboxのリンク集が変 | `.codex/internal/scripts/inbox_status_on_prompt.rb` と `learning-cases/YYYY-MM-DD.md` |
-| 未完了メモが出ない | `.codex/hooks.json`、`.codex/internal/scripts/inbox_status_on_prompt.rb`、Learning Caseの `status` |
 | ログ保存確認が変 | `.codex/skills/learning-log-workflow/SKILL.md` |
 | mentor表示が出ない | `.codex/skills/mentor/SKILL.md` と `.codex/agents/mentor/AGENT.md` |
 | 日次学習傾向やmentor-briefingsが作られない | daily_rollup_on_prompt.rb、daily-briefing Skill、main Agentの表示条件 |
@@ -59,7 +57,7 @@ UserPromptSubmitの3つのcommand処理は独立しており、登録順どお�
 
 1. 日次hookが前日要約の未作成、当日メモの作成・表示状態を確認する。
 2. 週次hookが日本時間で開始週以降の終了した月〜日を列挙し、未分析・未通知を確認する。
-3. inbox hookがLearning Case正本から索引を再生成し、未完了を通知する。
+3. soul hookは短い設定本文を渡す。
 4. main Agentがconfigとsoul.mdを読み、学習質問・学習開始か、管理会話かを区別する。
 5. 表示対象で回答待ちがなければ、mentor入口Skillが週次Skillと日次Skillを明示的に読む。
 6. main Agentが分析案を確認して保存し、日次3項目と必要な週次通知・助言を出す。元の学習質問への回答も続ける。
@@ -199,7 +197,7 @@ Learning Caseへの一次記録
 - 本人が保存前の確認を求めた場合だけ候補を表示する。指定条件を満たし、既存の許可があれば再確認せず保存する。
 - 対象が不明なら対象だけを確認する。理解の申告や別の問いへの同意は保存許可にしない。
 - 保存前に同じCase・内容の既存ログを確認し、保存済みならリンクを返す。重複作成や既存ログの上書きをしない。
-- 保存・検証の未完了は完了通知しない。成功後も理解確認待ちなどが残るCaseはin_progressを維持する。
+- 保存・検証の未完了は完了通知しない。
 - 保存拒否の場合は、確定ログと軽量メモを保存しない。
 - 会話全文や不要なコード全文を保存しない。
 - 方針変更だけで過去の保存待ちを一括保存しない。直接保存でも5つの管理情報と既存の本文テンプレートを使う。
@@ -280,11 +278,9 @@ Rubyは日本語の文字列、コメント、識別子を扱える。
 
 | 場所 | 役割 |
 | --- | --- |
-| .codex/hooks.json | command型でsoul設定・日次・週次判定とinbox処理を登録 |
-| .codex/internal/scripts/soul_on_prompt.rb | soul.md全文を読み取り、追加情報として渡す |
+| .codex/hooks.json | command型で日次・週次判定とsoul読込を登録 |
 | .codex/internal/scripts/daily_rollup_on_prompt.rb | 前日要約と当日メモの未処理を通知 |
 | .codex/internal/scripts/weekly_review_on_prompt.rb | 終了済みの週の未分析・未通知を通知 |
-| .codex/internal/scripts/inbox_status_on_prompt.rb | 正本のstatusとmain_topicから索引を作り、未完了を通知 |
 | .codex/agents/mentor/skills/daily-briefing/SKILL.md | 前日要約と、根拠付きの日次表示・復習を作成 |
 | .codex/agents/mentor/skills/weekly-review/SKILL.md | 元記録を重複除外して週次履歴と助言を作成 |
 
@@ -300,7 +296,7 @@ hookのcommandは現在のフォルダから親へたどり、対象scriptのあ
 保存直前に同じ日・週の成果物を再確認し、途中の節を完成させる。保存済みの週を再度追記しない。
 再作成の調査で成果物を削除せず、まず未完了の項目、本文と状態の矛盾を確認する。
 
-開始週はlearner-profile.mdのweekly_review_startに置く。配布時はunsetとし、確認待ちのない初回の学習入力で、その時点の日本時間の週の月曜を設定する。初回対象週の分析は、その週が終了した翌月曜以降に行う。
+開始週はlearner-profile.mdのweekly_review_startに置く。配布時は unset とし、確認待ちのない初回の学習時に日本時間の週の月曜を設定する。
 週をまたいで不在でも開始週以降を週ごとに処理し、記録なしの週は材料なしと残す。
 既存の旧形式の日次メモは、当日分だけSkillで更新し、過去記録や回答結果を一括で書き換えない。
 
@@ -309,8 +305,6 @@ hookのcommandは現在のフォルダから親へたどり、対象scriptのあ
 | 場所 | 役割 |
 | --- | --- |
 | `learning-cases/` | 日付ごとの一次学習記録 |
-| `learning-cases/inbox/` | `status: in_progress` のLearning Caseへの分野別リンク集 |
-| `learning-cases/outbox/` | `status: completed` のLearning Caseへの分野別リンク集 |
 | `learning-logs/` | 学習者の保存依頼・同意に基づく確定学習ログ |
 | `notebook/` | daily-learning-profiles、mentor-briefings |
 | `.codex/hooks.json` | Codex hookの登録 |
@@ -322,30 +316,25 @@ hookのcommandは現在のフォルダから親へたどり、対象scriptのあ
 ProgrammingAIの学習ログ保存先として、`~/.codex/memories/`、`.codex/memories/`、`extensions/ad_hoc/notes/` を使わない。
 
 `notion-drafts/` は現行構成では使用しない。
-`learning-cases/YYYY-MM-DD.md` が正本であり、inbox/outboxは自動生成のリンク集である。
 リンク集を直接編集しても、次回のUserPromptSubmit hookで再生成される。
 `learning-logs/` は確定学習ログ本体を直下に置く。
-`learning-logs/inbox/` と `learning-logs/outbox/` は作らない。
 
 ## 9. 配布用テンプレートの取り扱い
 
-この初期化版を他の人がコピーして使い始めるためのテンプレートとして扱う場合、Agent本体、Skill、設定、README、設計書、保守用検証ファイルだけを残す。
+`ProgrammingStudyAiAgent` を他の人がコピーして使い始めるための初期テンプレートとして扱う場合、Agent本体、Skill、設定、README、設計書、保守用検証ファイルだけを残す。
 
 次の個人データは配布用テンプレートへ同期しない。
 
 - `learning-cases/*.md`
-- `learning-cases/inbox/*.md` と `learning-cases/outbox/*.md` のリンク集
 - `learning-logs/*.md`
 - `notebook/daily-learning-profiles/*.md`
 - `notebook/mentor-briefings/*.md`
 - `.codex/agents/mentor/learner-profile.md` 内の個人の週次履歴
 - `.codex/agents/mentor/soul.md` 内の個人の設定値
 - `.codex/agents/mentor/MEMORY.md` 内の具体的な苦手分析ログ
-- `.git/` の履歴、端末固有のパス、利用者情報や実用時の検証結果
 
 配布用テンプレートを更新する場合は、まずhook、script、実装、Skill、設定、ドキュメントだけを同期対象にし、学習者の学習内容が混ざっていないか確認する。
-配布時のsoulは全項目を普通にし、週次履歴は空にしてweekly_review_startをunsetに戻す。開始週はコピー先で初めて学習するときに設定する。
-元の実用Projectの記録は変更せず、初期化は新しい配布用フォルダだけで行う。
+配布時のsoulは全項目を普通にし、週次履歴は空にしてweekly_review_startをunsetに戻す。実用Projectの記録は初期化しない。
 
 ## 10. mentor Agent
 
@@ -356,7 +345,7 @@ mentorの責務と担当Skillは .codex/agents/mentor/AGENT.md、呼び出しの
 MEMORYは個別観察、learner-profileは週次履歴、soulは手動設定として分ける。
 週次分析は説明スタイルの変更を提案できるが、soulの現在値を自動更新しない。
 学習者が継続変更を明示した場合だけmain Agentが該当項目を更新する。その場の指定は回答にだけ適用する。
-通常回答の4つのSkillもsoulを参照し、ヒント・図解・説明の詳しさを別々に適用する。
+通常回答の4つのSkillもsoulを参照し、設計ヒント・実装ヒント・図解・説明の詳しさを別々に適用する。
 
 ## 11. 検証
 
@@ -371,14 +360,14 @@ ruby .codex/internal/validation/ProgrammingAIAgent.rb test
 ```sh
 ruby -c .codex/internal/scripts/daily_rollup_on_prompt.rb
 ruby -c .codex/internal/scripts/weekly_review_on_prompt.rb
-ruby -c .codex/internal/scripts/inbox_status_on_prompt.rb
+ruby .codex/internal/validation/learning_case_test.rb
 ruby .codex/internal/validation/mentor_hooks_test.rb
 ```
 
 合格した場合、次のような結果になる。
 
 ```md
-PASS: ProgrammingAI config, classification, status, and log location validation
+PASS: ProgrammingAI config, classification and case metadata validation
 ```
 
 最小チェッカーは、保存フローを自動生成したり、Learning Caseを作成したりしない。
@@ -393,7 +382,7 @@ mentor_hooks_testは一時ディレクトリで日付境界、未処理週、作
 ## 12. 旧Rubyハーネスからの変更
 
 以前の構成では、Rubyハーネスが分類、回答、保存、mentor更新を広く再現していた。
-現行構成では、その役割を縮小し、Rubyは最小チェッカー、日付・状態の判定、inbox索引の生成に限る。傾向分析と問題作成は日本語Skillで行う。
+現行構成では、その役割を縮小し、Rubyは最小チェッカー、日付・状態の判定、質問別ERBの生成・検証に限る。傾向分析と問題作成は日本語Skillで行う。
 
 削除した旧補助スクリプトは、現行運用では使用しない。
 旧Rubyハーネス時代の検証ログは、現行構成と混同しやすいため削除済み。
@@ -420,8 +409,9 @@ mentor_hooks_testは一時ディレクトリで日付境界、未処理週、作
 5. 参照範囲、ログ化確認、苦手傾向のルールが崩れていない。
 6. 最小チェッカーがPASSする。
 
-
-
 ## soul設定の受け渡し
 
 UserPromptSubmitのsoul_on_prompt.rbは、スクリプトの場所からProjectを求め、soul.md全文をadditionalContextで渡す。additionalContextLimit: 0で全文を渡すため、ファイル増大時は入力処理量に注意する。設定の解釈・保存・分析は行わない。読み込み失敗時は直接確認と既存の普通への対応を促す。main Agentは今回の明示指定を優先し、hook未実行時は直接読み、入力後の設定変更では更新後を使用する。hookの追加・変更後はCodex側で信頼確認が必要な場合がある。
+
+## 質問記録の検証
+learning-log-workflow の入力仕様で ruby .codex/internal/scripts/learning_case.rb にJSONを標準入力する。出力は検証済みMarkdown。新形式の分類は厳密に検証し、既存の旧形式で説明が混在した分類は警告として調査する。

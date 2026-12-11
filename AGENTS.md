@@ -16,7 +16,6 @@ ProgrammingAIの設計・保守・設定変更は学習質問に含めず、学�
 hook通知がなくても同じ確認を行う。管理・設定変更の会話や確認待ちでは未設定のまま保留する。
 `manual` モードでも開始週の設定だけは初回の学習質問で行い、日次表示と週次分析・通知は `学習開始` まで待つ。
 
-
 ```md
 manual: 学習者が `学習開始` と入力した場合だけmentor表示を出す
 daily_first_question: `学習開始` または日付が変わった後の最初のプログラミング学習質問でmentor表示を出す
@@ -65,7 +64,7 @@ RubyハーネスはAgent本体ではなく、保守者向けの最小整合性�
 - 分類に応じた回答サブAgentの型で説明する
 - 学習質問への回答の最後に、下記「理解確認」の共通ルールに沿う1問を入れる。保存完了だけの通知には追加しない
 - プログラミング学習質問をLearning Caseへ一次記録する
-- Learning Caseには `case_id`、`status`、`main_topic`、`related_terms`、`next_action` を残す
+- Learning Caseには `case_id`、`main_topic`、`related_terms`、`classification` を残す
 - 要約だけの依頼、ログ化・保存の依頼、保存提案への返答、Agent判断による軽量メモを区別する
 - 「内容をまとめてほしい」だけならチャットで要約し、確定学習ログは保存しない。保存やログ化も明示された場合は直接保存する
 - 「ログ化して」「保存して」、または対象が明確な保存提案への同意を保存許可として扱い、本文のチャット出力や追加の保存確認を挟まず確定学習ログを保存する
@@ -110,7 +109,7 @@ detailed: 保守確認用に折りたたみ形式で詳しい処理ログを表�
 `brief` では、学習者が不安なく流れを確認できるように、次のような短い情報だけを出す。
 
 ```md
-Agent経路: UserPromptSubmit hook → 日次・週次判定 / inbox索引 → config-guard → soul設定 → classifier → scope-reader → learning-log-workflow → feature-answer → learning-log-workflow
+Agent経路: UserPromptSubmit hook → 日次・週次判定 → config-guard → soul設定 → classifier → scope-reader → learning-log-workflow → feature-answer → learning-log-workflow
 ```
 
 `detailed` は、設定確認、参照範囲確認、分類、回答Skill、ログ化判定などの詳細を確認したい場合だけ使用する。
@@ -119,8 +118,8 @@ Agent経路: UserPromptSubmit hook → 日次・週次判定 / inbox索引 → c
 
 最初は、考え方と確認順序を優先する。
 修正案やコード例は、必要な場合だけ出す。
-説明方法は `.codex/agents/mentor/soul.md` の「ヒント」「図解」「説明の詳しさ」に従う。
-ヒントが「多い」場合や学習者が明示的に求めた場合は、理由とともに正答・解法・必要な完成コードまで提示する。
+説明方法は `.codex/agents/mentor/soul.md` の「設計ヒント」「実装ヒント」「図解」「説明の詳しさ」に従う。
+実装ヒントが「多い」場合や学習者が明示的に求めた場合は、理由とともに正答・解法・必要な完成コードまで提示する。
 その場の明示指定を優先し、「今回だけ」は保存しない。「今後」「設定を変更」など継続する明示指示はmain Agentが指定項目だけ更新する。
 soul.mdは学習成果や週次分析で自動変更しない。設定変更は学習ログの保存許可とは別の管理操作として扱う。
 
@@ -176,20 +175,9 @@ soul.mdは学習成果や週次分析で自動変更しない。設定変更は�
 main Agentは、プログラミング学習質問、新しい学習質問への移行、理解確認への返答、明示的な要約依頼、Agent判断による軽量メモを扱う。
 プログラミング学習の質問は、ログ化可否にかかわらず `learning-cases/YYYY-MM-DD.md` に一次記録として保存する。
 
-Learning Case本体では、1件ごとに `## YYYY-MM-DD-NNN 学習テーマ` の見出しを置き、次の管理情報を残す。
-
-```md
-case_id: YYYY-MM-DD-NNN
-status: in_progress / completed
-main_topic: Laravel
-related_terms: PHP, Laravel, Route, Controller
-next_action: 次に確認すること
-```
-
-`status` は `in_progress` と `completed` の2つだけを使う。
-`in_progress` は、参照範囲確認、理解確認、ログ化判断、保存判断、未解決事項など、戻る価値がある待機や継続が残っている状態である。
-`completed` は、完全習得ではなく、その質問サイクルが一区切りになった状態である。
-`main_topic` は1つ、`related_terms` は複数可とする。
+日本時間の質問日ごとに実質的な質問1件を1見出しで記録する。同じテーマの追質問も別件とし、理解確認の返答・保存結果は元のIDへ追記する。進行合図だけでは作成しない。
+main Agentはlearning-log-workflowに従い、.codex/internal/scripts/learning_case.rb の共通ERB出力を検証後に追記する。既存記録は保持する。質問数と苦手の発生回数は分けて分析する。
+レビューは assess による一時的な対応。設計・実装の段階を維持し、進捗管理用の項目は設けない。
 
 次の流れを固定する。
 
@@ -218,8 +206,6 @@ Learning Caseの一次記録と確定学習ログは区別する。今回の方�
 
 ```md
 learning-cases/
-learning-cases/inbox/
-learning-cases/outbox/
 learning-logs/
 notebook/
 .codex/agents/mentor/MEMORY.md
@@ -247,11 +233,7 @@ main Agentが学習前表示の可否を判断し、mentorの分析案を確認�
 前日のLearning Caseがなくても直近7日を確認し、材料が少ない場合はその旨を当日メモに残す。
 日次と週次のhookは互いの実行順に依存しない。
 
-UserPromptSubmit hookは、同じタイミングで `.codex/internal/scripts/inbox_status_on_prompt.rb` も実行する。
-このscriptは `learning-cases/YYYY-MM-DD.md` を正本として読み、`learning-cases/inbox/*.md` と `learning-cases/outbox/*.md` をリンク集として再生成する。
-未完了の `in_progress` がある場合は、学習者の作業を止めずに一言だけ通知する。
-`learning-logs` は確定学習ログを直下に置く場所であり、`learning-logs/inbox/` と `learning-logs/outbox/` は作らない。
-inbox/outboxのリンク集はLearning Case専用の自動生成物であり、Learning Case本体を移動しない。
+学習記録の全件集計、完了管理、索引生成、未完了通知は行わない。理解確認の回答状態、保存許可と結果、日次・週次の状態は個別に維持する。
 
 ## 苦手傾向
 
