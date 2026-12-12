@@ -238,8 +238,20 @@ class MentorHooksTest < Minitest::Test
         assert_empty error
         payload = JSON.parse(output).fetch("hookSpecificOutput")
         assert_equal "UserPromptSubmit", payload.fetch("hookEventName")
-        expected = handler.fetch("command").include?("soul_on_prompt") ? "設計ヒント: 少ない\n実装ヒント: 普通" : "SKILL.md"
-        assert_includes payload.fetch("additionalContext"), expected
+        context = payload.fetch("additionalContext")
+        case handler.fetch("command")
+        when /soul_on_prompt/
+          assert_includes context, "設計ヒント: 少ない\n実装ヒント: 普通"
+        when /daily_rollup_on_prompt/
+          label, state = context.split(": ", 2)
+          assert_equal "ProgrammingAI 日次候補", label
+          assert_equal({ "date" => "2026-10-05",
+                         "daily_profile" => "notebook/daily-learning-profiles/2026-10-04.md",
+                         "briefing" => "notebook/mentor-briefings/2026-10-05.md",
+                         "briefing_action" => "create" }, JSON.parse(state))
+        else
+          assert_includes context, "SKILL.md"
+        end
       end
     end
     assert_equal before, snapshot

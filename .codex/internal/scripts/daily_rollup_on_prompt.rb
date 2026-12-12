@@ -7,8 +7,6 @@ require "json"
 module ProgrammingAI
   # 日本語の分析はdaily-briefing Skillが担当する。このhookは判定と通知だけを行う。
   class DailyRollupOnPrompt
-    SKILL = ".codex/agents/mentor/skills/daily-briefing/SKILL.md"
-
     def initialize(root:, today:)
       @root = File.expand_path(root)
       @today = today
@@ -38,11 +36,7 @@ module ProgrammingAI
       work = pending_work
       return unless work
 
-      context = [
-        "ProgrammingAI日次処理の候補（まだ作成・表示済みではありません）: #{JSON.generate(work)}",
-        "main Agentはconfigと回答待ち状態を確認し、学習開始または当日最初の学習質問のときにmentor経由で #{SKILL} を読んでください。",
-        "管理・設定変更の会話や確認待ちでは実行・消化しません。分析とファイル反映はSkillとmain Agentが行い、元の質問への回答も続けてください。"
-      ].join("\n")
+      context = "ProgrammingAI 日次候補: #{JSON.generate(work)}"
       puts JSON.generate(hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context })
     rescue StandardError => error
       warn "ProgrammingAI daily check skipped: #{error.class}: #{error.message}"
