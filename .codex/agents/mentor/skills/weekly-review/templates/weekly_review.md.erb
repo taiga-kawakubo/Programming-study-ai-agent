@@ -1,0 +1,23 @@
+## <%= review.fetch("week_start") %> 〜 <%= review.fetch("week_end") %>
+
+作成日: <%= created_on %>
+### 根拠と対象
+<%= review.fetch("evidence") %>
+
+### 前週の進歩
+<%= review.fetch("progress") %>
+
+### 繰り返したつまずき・確認したい点
+<%= review.fetch("difficulties") %>
+
+### 今週の見立て（仮説）
+<%= review.fetch("assessment") %>
+
+### 次週の学習方法
+<%= review.fetch("next_steps") %>
+
+### 学習者の訂正
+<%= review.fetch("corrections") %>
+
+review_status: completed
+notified_on: pending
