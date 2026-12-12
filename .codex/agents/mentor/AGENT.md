@@ -11,7 +11,7 @@ mentor内のskillsが配置だけで自動登録・実行されるとは扱わ�
 | 目的 | 読むSkill |
 | --- | --- |
 | 学習前の傾向・復習1問・確認ポイント、前日の日次傾向、復習への返答と答えの提示 | .codex/agents/mentor/skills/daily-briefing/SKILL.md |
-| 初回の開始週設定、終了した月〜日の分析、週次履歴、次週の助言 | .codex/agents/mentor/skills/weekly-review/SKILL.md |
+| 初回の開始週設定、終了した日〜土の分析、週次履歴、次週の助言 | .codex/agents/mentor/skills/weekly-review/SKILL.md |
 | 確定ログ保存後、理解確認・復習への返答、見立ての訂正 | .codex/skills/profile-memory/SKILL.md |
 
 独立Agentを呼び出せる環境ではmain Agentが分析を依頼する。
@@ -35,7 +35,7 @@ MEMORYの既存観察も再読するだけで出現回数を増やさない。
 
 日次・週次hookは日本時間の日付と保存・表示の状態を確認し、必要な処理を通知する。
 hookは分析本文を書かず、学習質問か管理会話かの判断もしない。
-main Agentがconfig、入力の種類、回答待ちを判断し、学習前表示時に未処理の週次分析と日次表示を依頼する。
+main Agentがconfig、入力の種類、回答待ちを判断し、必要な日次表示を依頼する。週次は日本時間の日曜8時以降の対象学習入力か明示依頼で扱う。
 開始週がunsetの場合は、manualでも確認待ちのない最初の学習入力でweekly-reviewの初回設定だけを依頼する。設定の保存はmain Agentが行う。
 週次・日次hookの実行順には依存しない。
 

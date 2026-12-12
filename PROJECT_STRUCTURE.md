@@ -28,7 +28,9 @@
 | --- | --- |
 | `.codex/hooks.json` | 入力時に日次・週次の判定とsoul読込を呼び出す |
 | `.codex/internal/scripts/daily_rollup_on_prompt.rb` | 前日要約の未作成、当日メモの未作成・未表示をmain Agentへ伝える |
-| `.codex/internal/scripts/weekly_review_on_prompt.rb` | 終了済みの月〜日のうち、未分析・未通知の週をmain Agentへ伝える |
+| `.codex/internal/scripts/weekly_review_on_prompt.rb` | 日本時間の日曜8時以降の入力で終了済みの日〜土の未処理候補を伝える |
+| `.codex/internal/scripts/weekly_review.rb` | 開始週を初期設定し、レビューのJSONを検証してERBで保存する。対象期間の通知日も記録する |
+| `.codex/agents/mentor/skills/weekly-review/templates/weekly_review.md.erb` | 週次レビューの見出しと並び順を定義する |
 | `notebook/daily-learning-profiles/YYYY-MM-DD.md` | 前日のLearning Caseから作成した日次学習傾向 |
 | `notebook/mentor-briefings/YYYY-MM-DD.md` | その日の学習開始時にmentorが読む学習前メモ |
 
@@ -48,7 +50,7 @@
 | --- | --- |
 | `.codex/agents/mentor/AGENT.md` | mentor Agentの責務、入力、出力、保存権限を説明する |
 | `.codex/agents/mentor/MEMORY.md` | learning-casesとlearning-logsから抽出した苦手分析ログを保存する |
-| `.codex/agents/mentor/learner-profile.md` | 月〜日の週次分析を期間付きで追記する |
+| `.codex/agents/mentor/learner-profile.md` | 日〜土の週次分析を期間付きで追記する。旧形式の履歴も保持する |
 | `.codex/agents/mentor/soul.md` | 手動の説明スタイル。通常回答とmentorが共通で読む |
 | `.codex/agents/mentor/skills/daily-briefing/SKILL.md` | 根拠付きの日次傾向、正答のある復習1問を作る |
 | `.codex/agents/mentor/skills/weekly-review/SKILL.md` | 元記録の重複を除き、週次履歴と学習方法を提案する |

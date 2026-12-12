@@ -56,17 +56,17 @@ AGENTS.md
 UserPromptSubmitの3つのcommand処理は独立しており、登録順どおりの完了には依存しない。
 
 1. 日次hookが前日要約の未作成、当日メモの作成・表示状態を確認する。
-2. 週次hookが日本時間で開始週以降の終了した月〜日を列挙し、未分析・未通知を確認する。
+2. 週次Hookは日本時間の日曜8時以降だけ週次履歴を確認し、終了済みの日〜土の未分析・未通知を返す。明示依頼では曜日を問わず `weekly_review_on_prompt.rb --manual` で確認する。
 3. soul hookは短い設定本文を渡す。
 4. main Agentがconfigとsoul.mdを読み、学習質問・学習開始か、管理会話かを区別する。
-5. 表示対象で回答待ちがなければ、mentor入口Skillが週次Skillと日次Skillを明示的に読む。
-6. main Agentが分析案を確認して保存し、日次3項目と必要な週次通知・助言を出す。元の学習質問への回答も続ける。
+5. 表示対象で回答待ちがなければ、mentor入口Skillが期限・未処理状態に該当する日次または週次のSkillを読む。
+6. main Agentが分析案を確認して保存し（週次はRubyとERBを使用）、日次3項目と必要な週次通知・助言を出す。元の学習質問への回答も続ける。
 7. classifier、scope-reader、learning-log-workflow、回答Skillの通常の学習処理を行う。
 8. 学習ログの直接保存、要約のみ、明示された事前確認はlearning-log-workflowに従う。保存・検証の成功後にCaseを更新し、観察はprofile-memory経由でmentor MEMORYへ反映する。
 
 日次・週次hookはSkillの使用を促す情報だけを出力し、分析本文や処理済み状態を書かない。
 管理会話や回答待ちでは候補を消化しない。学習前表示でhook通知がなくても成果物の状態を確認する。
-manualモードは学習開始まで待つ。当日表示済みでも保存・週次通知だけが未完了なら次の学習入力で補完する。
+manualモードでは学習開始まで自動表示を待つ。当日表示済みでも前日要約は次の対象学習入力で補完し、週次通知は日曜8時以降の対象学習入力か明示依頼で再開する。
 
 ## 4. 日本語判断表
 
@@ -280,7 +280,8 @@ Rubyは日本語の文字列、コメント、識別子を扱える。
 | --- | --- |
 | .codex/hooks.json | command型で日次・週次判定とsoul読込を登録 |
 | .codex/internal/scripts/daily_rollup_on_prompt.rb | 前日要約と当日メモの未処理を通知 |
-| .codex/internal/scripts/weekly_review_on_prompt.rb | 終了済みの週の未分析・未通知を通知 |
+| .codex/internal/scripts/weekly_review_on_prompt.rb | 日曜8時以降の対象週の未分析・未通知を通知。明示依頼は `--manual` |
+| .codex/internal/scripts/weekly_review.rb | `--initialize` で開始週を設定し、JSONとERBを使う `--save` で保存。 `--mark-notified` で通知日を記録 |
 | .codex/agents/mentor/skills/daily-briefing/SKILL.md | 前日要約と、根拠付きの日次表示・復習を作成 |
 | .codex/agents/mentor/skills/weekly-review/SKILL.md | 元記録を重複除外して週次履歴と助言を作成 |
 
@@ -296,7 +297,7 @@ hookのcommandは現在のフォルダから親へたどり、対象scriptのあ
 保存直前に同じ日・週の成果物を再確認し、途中の節を完成させる。保存済みの週を再度追記しない。
 再作成の調査で成果物を削除せず、まず未完了の項目、本文と状態の矛盾を確認する。
 
-開始週はlearner-profile.mdのweekly_review_startに置く。配布時は unset とし、確認待ちのない初回の学習時に日本時間の週の月曜を設定する。
+開始週はlearner-profile.mdのweekly_review_startに置く。配布時は unset とし、確認待ちのない初回の対象学習時に `weekly_review.rb --initialize` を実行する。日本時間の月曜〜土曜ならその週の月曜、日曜なら当日を設定し、既存開始日・履歴を維持する。
 週をまたいで不在でも開始週以降を週ごとに処理し、記録なしの週は材料なしと残す。
 既存の旧形式の日次メモは、当日分だけSkillで更新し、過去記録や回答結果を一括で書き換えない。
 
