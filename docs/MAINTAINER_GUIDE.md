@@ -53,7 +53,7 @@ AGENTS.md
 
 ## 3. 全体接続
 
-UserPromptSubmitの3つのcommand処理は独立しており、登録順どおりの完了には依存しない。
+UserPromptSubmitの各command処理は独立しており、登録順どおりの完了には依存しない。
 
 1. 日次hookが前日要約の未作成、当日メモの作成・表示状態を確認する。
 2. 週次Hookは日本時間の日曜8時以降だけ週次履歴を確認し、終了済みの日〜土の未分析・未通知を返す。明示依頼では曜日を問わず `weekly_review_on_prompt.rb --manual` で確認する。
@@ -372,7 +372,7 @@ PASS: ProgrammingAI config, classification and case metadata validation
 ```
 
 最小チェッカーは、保存フローを自動生成したり、Learning Caseを作成したりしない。
-mentor_hooks_testは一時ディレクトリで日付境界、未処理週、作成と通知の分離、4つの登録済みhookの接続を検証する。本番の学習記録を変更しない。
+mentor_hooks_testは一時ディレクトリで日付境界、未処理週、作成と通知の分離、登録済み入力Hookの接続を検証する。本番の学習記録を変更しない。
 保存やmentor更新の判断は、`AGENTS.md` とSkill本文を読んで確認する。
 
 手動の代表シナリオ確認は `SMOKE_TEST.md` を使う。
@@ -415,4 +415,4 @@ mentor_hooks_testは一時ディレクトリで日付境界、未処理週、作
 UserPromptSubmitのsoul_on_prompt.rbは、スクリプトの場所からProjectを求め、soul.md全文をadditionalContextで渡す。additionalContextLimit: 0で全文を渡すため、ファイル増大時は入力処理量に注意する。設定の解釈・保存・分析は行わない。読み込み失敗時は直接確認と既存の普通への対応を促す。main Agentは今回の明示指定を優先し、hook未実行時は直接読み、入力後の設定変更では更新後を使用する。hookの追加・変更後はCodex側で信頼確認が必要な場合がある。
 
 ## 質問記録の検証
-learning-log-workflow の入力仕様で ruby .codex/internal/scripts/learning_case.rb にJSONを標準入力する。出力は検証済みMarkdown。新形式の分類は厳密に検証し、既存の旧形式で説明が混在した分類は警告として調査する。
+新規Caseの保存は ruby .codex/internal/scripts/learning_case.rb --append にJSONを標準入力する。成功時はCase IDと保存先を返す。引数なしでは検証済みMarkdownを標準出力する。Stop Hookはターン単位の保存結果を確認する。未確認なら一度だけ保存処理の継続を求める。新形式の分類は厳密に検証し、既存の旧形式で説明が混在した分類は警告として調査する。
