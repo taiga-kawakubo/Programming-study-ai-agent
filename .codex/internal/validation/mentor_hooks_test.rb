@@ -259,7 +259,8 @@ class MentorHooksTest < Minitest::Test
     # 登録順に依存せず、日次・週次は同じ候補を返す。
     [@root, nested].each do |directory|
       handlers.reverse_each do |handler|
-        output, error, status = Open3.capture3(env, handler.fetch("command"), chdir: directory)
+        hook_input = JSON.generate("session_id" => "test-session", "turn_id" => "test-turn")
+        output, error, status = Open3.capture3(env, handler.fetch("command"), stdin_data: hook_input, chdir: directory)
         assert status.success?, error
         assert_empty error
         refute_includes handler.fetch("command"), "inbox_status"
@@ -267,6 +268,8 @@ class MentorHooksTest < Minitest::Test
         assert_equal "UserPromptSubmit", payload.fetch("hookEventName")
         context = payload.fetch("additionalContext")
         case handler.fetch("command")
+        when /--prompt-hook/
+          assert_equal "Learning Case確認用 session_id=test-session turn_id=test-turn", context
         when /soul_on_prompt/
           assert_includes context, "設計ヒント: 少ない\n実装ヒント: 普通"
         when /daily_rollup_on_prompt/
